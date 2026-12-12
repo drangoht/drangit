@@ -57,5 +57,5 @@ public sealed class RepositoryStructuredDataTests
         RepositoryStructuredData.ToJsonLd(depot, PageUrl, null).ShouldNotContain("</script>");
     }
 
-    private static JsonElement Parse(string json) => JsonDocument.Parse(json).RootElement;
+    private static JsonElement Parse(string json) => JsonElement.Parse(json);
 }
