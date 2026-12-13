@@ -233,4 +233,83 @@ public sealed class RepositoryCommandTests
 
         relu.Value.ShouldBe(filtre);
     }
+
+    [Theory]
+    [InlineData("ls | grep huffman", "huffman")]
+    [InlineData("ls | grep -i huffman", "huffman")]
+    [InlineData("find algo | grep huffman", "algo huffman")]
+    [InlineData("ls | grep \"game dev\"", "\"game dev\"")]
+    public void Parse_UnTubeVersGrep_AjouteUnTerme(string ligne, string attendu)
+    {
+        // ADR-0017 : la recherche combine ses termes par ET, comme des grep enchaînés.
+        var commande = Parse(ligne).ShouldBeOfType<RepositoryCommand.Filter>();
+
+        commande.Value.SearchTerm.ShouldBe(attendu);
+        commande.Pipe.ShouldBe(ListingPipe.None);
+    }
+
+    [Theory]
+    [InlineData("ls | head", 10)]
+    [InlineData("ls | head -n 3", 3)]
+    [InlineData("ls | head -3", 3)]
+    [InlineData("ls | head -n3", 3)]
+    public void Parse_UnTubeVersHead_CoupeLaListe(string ligne, int attendu)
+    {
+        Parse(ligne).ShouldBeOfType<RepositoryCommand.Filter>().Pipe.Head.ShouldBe(attendu);
+    }
+
+    [Fact]
+    public void Parse_PlusieursEtages_LesCombineTous()
+    {
+        var commande = Parse("ls --demo | sort -r | grep kata | head -n 2 | wc -l")
+            .ShouldBeOfType<RepositoryCommand.Filter>();
+
+        commande.Value.WithDemo.ShouldBeTrue();
+        commande.Value.SearchTerm.ShouldBe("kata");
+        commande.Pipe.ShouldBe(new ListingPipe { Order = ListingOrder.NameDescending, Head = 2, CountLines = true });
+    }
+
+    [Theory]
+    [InlineData("ls | sort", ListingOrder.Name)]
+    [InlineData("ls | sort -r", ListingOrder.NameDescending)]
+    public void Parse_UnTubeVersSort_TrieParNom(string ligne, ListingOrder attendu)
+    {
+        Parse(ligne).ShouldBeOfType<RepositoryCommand.Filter>().Pipe.Order.ShouldBe(attendu);
+    }
+
+    [Fact]
+    public void Parse_UnTubeVerswcl_CompteLesLignes()
+    {
+        Parse("ls | wc -l").ShouldBeOfType<RepositoryCommand.Filter>().Pipe.CountLines.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Parse_UnTubeVersUneCommandeInconnue_EstIntrouvable()
+    {
+        var commande = Parse("ls | less").ShouldBeOfType<RepositoryCommand.NotFound>();
+
+        commande.Command.ShouldBe("less");
+    }
+
+    [Theory]
+    [InlineData("ls | grep -v kata", "grep -v kata")]
+    [InlineData("ls | grep", "grep")]
+    [InlineData("ls | wc", "wc")]
+    [InlineData("ls | wc -c", "wc -c")]
+    [InlineData("ls | head -n x", "head -n x")]
+    [InlineData("ls | head -n 0", "head -n 0")]
+    [InlineData("ls | sort -k2", "sort -k2")]
+    [InlineData("ls |", "")]
+    public void Parse_UneFormeNonPriseEnCharge_LeDit(string ligne, string attendu)
+    {
+        Parse(ligne).ShouldBeOfType<RepositoryCommand.UnsupportedPipe>().Stage.ShouldBe(attendu);
+    }
+
+    [Fact]
+    public void Parse_UnTubeEntreGuillemets_EstUnTerme()
+    {
+        var commande = Parse("find \"a|b\"").ShouldBeOfType<RepositoryCommand.Filter>();
+
+        commande.Value.SearchTerm.ShouldBe("a|b");
+    }
 }

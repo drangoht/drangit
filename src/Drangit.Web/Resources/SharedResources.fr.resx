@@ -193,6 +193,8 @@
   ls --demo            ceux qui ont une démo en ligne
   ls --no-archived     masque les dépôts archivés
   find &lt;terme&gt;         recherche dans les noms et les descriptions
+  ls | grep x | head -n 3
+                       tubes : grep, sort [-r], head -n N, wc -l
 
 Circuler
   open &lt;dépôt&gt;         ouvre la fiche d'un dépôt
@@ -442,6 +444,12 @@ OPTIONS
 
        --help afficher une aide courte et quitter
 
+TUBES
+       La liste se passe à grep MOT (un terme de plus), sort [-r] (par
+       nom), head [-n N] (les N premières lignes, 10 par défaut) et wc -l
+       (le nombre de lignes). Les étages s'appliquent toujours dans cet
+       ordre : ls | grep unity | sort | head -n 3.
+
 VOIR AUSSI
        find(1), cd(1), open(1)</value>
   </data>
@@ -682,5 +690,8 @@ Plan:</value>
   </data>
   <data name="GitLog.Unavailable" xml:space="preserve">
     <value>fatal: impossible de lire l'historique sur GitHub pour le moment ; réessayez plus tard</value>
+  </data>
+  <data name="Pipe.Unsupported" xml:space="preserve">
+    <value>bash: {0} : non pris en charge après un tube ici — essayez grep MOT, sort [-r], head -n N ou wc -l</value>
   </data>
 </root>
