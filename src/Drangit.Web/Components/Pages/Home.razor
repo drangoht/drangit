@@ -4,6 +4,7 @@
 @inject IStringLocalizer<SharedResources> T
 @inject IOptions<SiteOptions> Site
 @inject NavigationManager Navigation
+@inject TimeProvider Clock
 
 <PageTitle>@Site.Value.Name</PageTitle>
 @* Pas d'ImageUrl : l'accueil représente le site, pas le dépôt qui passe en vitrine.
@@ -18,7 +19,8 @@
 <div class="window">
     <div class="window__bar">
         <span class="window__dots" aria-hidden="true"></span>
-        <span class="window__name">@Site.Value.Name.ToLowerInvariant() — bash</span>
+        @* Le titre que bash pose dans la barre de l'émulateur sous Debian. *@
+        <span class="window__name">@($"{UserHost}: {WorkingDirectory}")</span>
         <span class="window__meta">@_allRepositories.Count @T["Prompt.Stats.Repositories"]</span>
         @* Le bandeau du site ayant disparu, la barre de titre porte le changement de langue :
            les adresses sont par langue (ADR 0006) et il faut pouvoir passer de l'une à
@@ -31,7 +33,13 @@
            pouvoir l'effacer comme il efface les sorties suivantes, sans quoi la commande
            laisserait la liste derrière elle. *@
         <div class="cli__initial">
+            @* L'accueil s'ouvre comme une connexion SSH à une Debian : la ligne d'uname, le
+               motd — où la bannière tient la place qu'un administrateur lui donnerait —, le
+               rappel de licence que Debian écrit toujours, puis la dernière connexion. Le
+               texte reste en anglais dans les deux langues : c'est ainsi que Debian l'écrit. *@
             <div class="cli__intro">
+            <pre class="cli__motd">@KernelLine</pre>
+
             @* La bannière tient lieu de titre d'affichage : la peau n'a pas de fonte d'affichage,
                c'est le dessin en caractères qui en fait office. Elle est décorative pour qui
                écoute la page — le titre de niveau 1 juste en dessous porte le texte. *@
@@ -39,9 +47,16 @@
 
             @* Le titre et l'intro restent, en ligne de commentaire : une page sans <h1> n'est
                pas indexable, et le visiteur a droit à une phrase qui dit où il est. *@
-            <h1 class="cli__note">// @T["Home.Title"] — @_allRepositories.Count @T["Prompt.Stats.Repositories"], @_availableLanguages.Count @T["Prompt.Stats.Languages"]</h1>
-            <p class="cli__note">// @T["Home.Intro"]</p>
+            <h1 class="cli__note"># @T["Home.Title"] — @_allRepositories.Count @T["Prompt.Stats.Repositories"], @_availableLanguages.Count @T["Prompt.Stats.Languages"]</h1>
+            <p class="cli__note"># @T["Home.Intro"]</p>
+
+            <pre class="cli__motd">@T["Motd.Legal"]</pre>
             <p class="cli__boot">@T["Prompt.Boot"]</p>
+
+            @if (Terminal.LastLoginOf(_allRepositories) is { } lastLogin)
+            {
+                <pre class="cli__motd">@string.Format(CultureInfo.InvariantCulture, T["Motd.LastLogin"].Value, lastLogin)</pre>
+            }
             </div>
 
 
@@ -54,8 +69,20 @@
                 @* La sortie de la commande en cours : c'est ce bloc, et lui seul, que le
                    prompt rapporte et empile quand on lui demande autre chose. *@
                 <div class="cli__screenful">
+                @if (_directory is { } directory)
+                {
+                    @* Dans le dossier d'un dépôt, l'écran montre ce qu'il contient, comme
+                       l'accueil montre la liste des dépôts (ADR-0012). *@
+                    <p class="cli__line" aria-hidden="true">
+                        <span class="cli__prompt">@PromptText</span> ls -la
+                    </p>
+
+                    <DirectoryListing Repository="directory" />
+                }
+                else
+                {
                 <p class="cli__line" aria-hidden="true">
-                    <span class="cli__prompt">@Prompt</span> repos @_filter.ToCommandLine()
+                    <span class="cli__prompt">@PromptText</span> ls -l @_filter.ToCommandLine()
                 </p>
 
                 <p class="results-count" role="status">
@@ -72,15 +99,6 @@
                 }
                 else
                 {
-                    @* Les en-têtes de colonnes, comme les écrirait un « ls -l ». Décoratifs pour
-                       qui écoute la page : chaque ligne porte déjà ses valeurs en toutes lettres. *@
-                    <p class="listing__head" aria-hidden="true">
-                        <span>@T["Repo.Language"]</span>
-                        <span>@T["Listing.Pushed"]</span>
-                        <span>@T["Repo.Stars"]</span>
-                        <span>@T["Listing.Name"]</span>
-                    </p>
-
                     <ul class="listing">
                         @foreach (var repository in Listed)
                         {
@@ -97,6 +115,7 @@
                             <a href="@AllHref">@T["Home.ShowAll"]</a>
                         </p>
                     }
+                }
                 }
 
                 @* Les sorties que le prompt sait afficher sans recharger la page. Elles sont
@@ -148,6 +167,55 @@
                         <pre>@T["Prompt.Cache"]</pre>
                     </div>
 
+                    @* Les messages du shell lui-même, que le script complète de la valeur du
+                       moment : il n'écrit aucun texte de son cru (ADR 0008). *@
+                    <span data-message="event-not-found" hidden>@T["Terminal.EventNotFound"]</span>
+                    <span data-message="reverse-search" hidden>@T["Terminal.ReverseSearch"]</span>
+                    <span data-message="reverse-search-failed" hidden>@T["Terminal.ReverseSearchFailed"]</span>
+
+                    @* Le système, tel que Debian le décrirait. Ces sorties sont en anglais dans
+                       les deux langues, comme sur une Debian : seul le texte de l'aide parle
+                       au visiteur dans la sienne. *@
+                    <div data-output="uname" hidden="@Hidden("uname")"><pre>@KernelLine GNU/Linux</pre></div>
+                    <div data-output="hostname" hidden="@Hidden("hostname")"><pre>@Host</pre></div>
+                    <div data-output="pwd" hidden="@Hidden("pwd")"><pre>@($"/home/{User}/{WorkingDirectory[2..]}")</pre></div>
+                    <div data-output="date" hidden="@Hidden("date")"><pre>@_now.ToString(T["Terminal.DateFormat"].Value, CultureInfo.CurrentCulture)</pre></div>
+                    <div data-output="uptime" hidden="@Hidden("uptime")"><pre>@Terminal.UptimeOf(_since, _now)</pre></div>
+                    @* Les fichiers du dossier courant, quand on est dans celui d'un dépôt. Leur nom
+                       de sortie est en minuscules : la ligne tapée l'est avant d'être comparée. *@
+                    @if (_directory is { } current)
+                    {
+                        <div data-output="cat readme.md" hidden="@Hidden("cat readme.md")"><pre>@RepositoryDirectory.ReadmeOf(current, CultureInfo.CurrentUICulture)</pre></div>
+                        <div data-output="cat .git/config" hidden="@Hidden("cat .git/config")"><pre>@RepositoryDirectory.GitConfigOf(current)</pre></div>
+                        <div data-output="tree" hidden="@Hidden("tree")"><pre>@RepositoryDirectory.TreeOf(current, CultureInfo.CurrentUICulture)</pre></div>
+                        @if (RepositoryDirectory.LicenseOf(current) is { } license)
+                        {
+                            <div data-output="cat license" hidden="@Hidden("cat license")"><pre>@license</pre></div>
+                        }
+                    }
+
+                    <div data-output="cat /etc/os-release" hidden="@Hidden("cat /etc/os-release")"><pre>@T["Terminal.OsRelease"]</pre></div>
+
+                    <div data-output="neofetch" hidden="@Hidden("neofetch")">
+                        <div class="cli__neofetch">
+                            <pre class="cli__neofetch-logo" aria-hidden="true">@DebianLogo</pre>
+                            <div>
+                                <p><span class="cli__neofetch-key">@User</span>@@<span class="cli__neofetch-key">@Host</span></p>
+                                <p aria-hidden="true">@(new string('-', UserHost.Length))</p>
+                                @foreach (var (key, value) in NeofetchLines)
+                                {
+                                    <p><span class="cli__neofetch-key">@key</span>: @value</p>
+                                }
+                                <p class="cli__neofetch-colors" aria-hidden="true">
+                                    @for (var color = 0; color < 16; color++)
+                                    {
+                                        <span style="--ansi: var(--ansi-@color)"></span>
+                                    }
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
                     @* Ce qui suit ne sert à rien, et c'est voulu. *@
                     <div data-output="eggs" hidden="@Hidden("eggs")">
                         <ul class="cli__eggs">
@@ -156,8 +224,13 @@
                             <li data-egg="coffee">coffee <span>@T["Prompt.Eggs.Coffee"]</span></li>
                             <li data-egg="vim">vim <span>@T["Prompt.Eggs.Vim"]</span></li>
                             <li data-egg="exit">exit <span>@T["Prompt.Eggs.Exit"]</span></li>
+                            <li data-egg="apt moo">apt moo <span>@T["Prompt.Eggs.AptMoo"]</span></li>
                         </ul>
                     </div>
+
+                    @* « apt » refuse sans être root ; « apt moo », lui, répond à tout le monde. *@
+                    <div data-output="apt" hidden="@Hidden("apt")"><pre>@T["Terminal.Apt"]</pre></div>
+                    <div data-output="apt moo" hidden="@Hidden("apt moo")"><pre>@T["Terminal.AptMoo"]</pre></div>
 
                     <div data-output="sudo" hidden="@Hidden("sudo")"><pre>@T["Prompt.Sudo"]</pre></div>
                     <div data-output="matrix" data-effect="rain" hidden="@Hidden("matrix")"><pre>@T["Prompt.Matrix"]</pre></div>
@@ -174,9 +247,17 @@
        y mène à la même adresse qu'un clic y aurait menée (ADR 0008). C'est désormais le seul
        chemin vers un filtre, d'où la mention des commandes utiles dans son invite. *@
     <form method="get" class="cli__form" role="search">
-        <label class="cli__prompt" for="c">@Prompt</label>
+        <label class="cli__prompt" for="c">@PromptText</label>
+        @* Pas de texte indicatif : un terminal laisse la ligne vide. Les exemples sous la
+           fenêtre et la ligne « help » du motd disent quoi taper. *@
         <input type="text" id="c" name="c" autocomplete="off" spellcheck="false"
-               placeholder="@T["Prompt.Placeholder"]" aria-label="@T["Prompt.Label"]" />
+               aria-label="@T["Prompt.Label"]" />
+        @* Le dossier courant repart avec chaque commande : c'est lui qui donne son sens à
+           « ls » sans critère, à « cd .. » ou à « cat README.md » (ADR-0012). *@
+        @if (_directory is { } here)
+        {
+            <input type="hidden" name="cwd" value="@here.Slug.Value" />
+        }
         <button type="submit" class="visually-hidden">@T["Filter.Apply"]</button>
     </form>
 </div>
@@ -213,8 +294,29 @@
  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚═╝   ╚═╝
 """;
 
-    /// <summary>Invite de commande décorative, répétée avant chaque section.</summary>
-    private const string Prompt = "drangoht@~/repos $";
+    /// <summary>Le compte dont la session est ouverte.</summary>
+    private const string User = "drangoht";
+
+    /// <summary>Le dossier où l'on se trouve : celui des dépôts, ou celui d'un dépôt.</summary>
+    private string WorkingDirectory => _directory is { } directory ? "~/repos/" + directory.Name : "~/repos";
+
+    /// <summary>Le dépôt dont on est dans le dossier, s'il y en a un (ADR-0012).</summary>
+    private Repository? _directory;
+
+    /// <summary>Le dossier courant, tel que l'adresse le porte.</summary>
+    [SupplyParameterFromQuery(Name = "cwd")]
+    private string? Cwd { get; set; }
+
+    /// <summary>Le nom de la machine, qui est celui du site en minuscules, comme un hostname.</summary>
+    private string Host => Site.Value.Name.ToLowerInvariant();
+
+    private string UserHost => $"{User}@{Host}";
+
+    /// <summary>
+    /// L'invite du <c>.bashrc</c> livré par Debian — <c>\u@\h:\w\$</c> —, chaque moitié dans
+    /// sa couleur : utilisateur@hôte en vert, dossier en bleu.
+    /// </summary>
+    private RenderFragment PromptText => @<text><span class="cli__userhost">@UserHost</span>:<span class="cli__cwd">@WorkingDirectory</span>$</text>;
 
     /// <summary>
     /// Commandes dont la page contient déjà la réponse, et qui n'ont donc rien à demander au
@@ -228,7 +330,83 @@
     /// qui n'en a pas. Les blocs, eux, ne sont écrits qu'une fois, dans le balisage.
     /// </remarks>
     private static readonly string[] KnownOutputs =
-        ["help", "whoami", "stats", "topics", "langs", "cache", "eggs", "sudo", "matrix", "coffee", "vim", "exit"];
+    [
+        "help", "whoami", "stats", "topics", "langs", "cache",
+        "uname", "hostname", "pwd", "date", "uptime", "neofetch", "cat /etc/os-release",
+        "eggs", "sudo", "matrix", "coffee", "vim", "exit", "apt", "apt moo",
+    ];
+
+    /// <summary>
+    /// La sortie que désigne une ligne : la ligne entière d'abord — « apt moo » n'est pas
+    /// « apt » —, son premier mot ensuite, pour que « uname -a » ou « sudo rm -rf / »
+    /// répondent comme sans argument. Le script client résout dans le même ordre.
+    /// </summary>
+    private string? OutputFor(string command)
+    {
+        var words = command.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        if (words.Length == 0)
+        {
+            return null;
+        }
+
+        var line = string.Join(' ', words);
+        var outputs = AvailableOutputs.ToList();
+
+        return outputs.FirstOrDefault(output => string.Equals(output, line, StringComparison.Ordinal))
+            ?? outputs.FirstOrDefault(output => string.Equals(output, words[0], StringComparison.Ordinal));
+    }
+
+    /// <summary>Les sorties de la page, plus celles des fichiers quand on est dans un dossier.</summary>
+    private IEnumerable<string> AvailableOutputs =>
+        _directory is { } directory
+            ? KnownOutputs.Concat(DirectoryOutputsOf(directory))
+            : KnownOutputs;
+
+    private static IEnumerable<string> DirectoryOutputsOf(Repository directory)
+    {
+        yield return "cat readme.md";
+        yield return "cat .git/config";
+        yield return "tree";
+
+        if (directory.License is not null)
+        {
+            yield return "cat license";
+        }
+    }
+
+    /// <summary>Le petit logo de Debian que neofetch dessine en rouge à gauche de sa fiche.</summary>
+    private const string DebianLogo = """
+  _____
+ /  __ \
+|  /    |
+|  \___-
+-_
+  --_
+""";
+
+    /// <summary>La ligne d'uname, que le motd et « uname -a » partagent.</summary>
+    private string KernelLine => string.Format(CultureInfo.InvariantCulture, T["Motd.Kernel"].Value, Host);
+
+    /// <summary>Les lignes « clé: valeur » de neofetch, chiffrées avec le catalogue.</summary>
+    private IEnumerable<(string Key, string Value)> NeofetchLines =>
+        string.Format(
+                CultureInfo.InvariantCulture,
+                T["Terminal.Neofetch"].Value,
+                Host,
+                Terminal.DurationOf(_since, _now),
+                _allRepositories.Count,
+                _availableLanguages.Count,
+                _allRepositories.Sum(repository => repository.Stars))
+            .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Split(": ", 2))
+            .Select(parts => (parts[0], parts.Length > 1 ? parts[1] : string.Empty));
+
+    /// <summary>L'heure de la requête, celle que « date » et « uptime » écrivent.</summary>
+    private DateTimeOffset _now;
+
+    /// <summary>Le démarrage de la machine : la création du premier dépôt du compte.</summary>
+    private DateTimeOffset _since;
 
     /// <summary>
     /// Commandes proposées sous la fenêtre, pour ne pas laisser le visiteur devant un prompt
@@ -311,6 +489,22 @@
         _availableLanguages = RepositoryFilter.AvailableLanguagesOf(_allRepositories);
         _demoCount = RepositoryFilter.CountWithDemo(_allRepositories);
         _archivedCount = RepositoryFilter.CountArchived(_allRepositories);
+        _now = Clock.GetUtcNow();
+        _since = _allRepositories.Min(repository => repository.CreatedAt) ?? _now;
+
+        if (Cwd is not null)
+        {
+            _directory = _allRepositories.FirstOrDefault(
+                repository => string.Equals(repository.Slug.Value, Cwd, StringComparison.OrdinalIgnoreCase));
+
+            // Un dossier qui n'existe pas — dépôt renommé, adresse retouchée — n'a pas
+            // d'adresse à lui : on retombe sur la liste plutôt que d'en inventer une.
+            if (_directory is null)
+            {
+                Navigation.NavigateTo(".");
+                return;
+            }
+        }
 
         // Une commande saisie ne reste jamais dans l'adresse : elle est traduite en la même
         // adresse qu'aurait produite un clic, puis on y redirige. Sans quoi « ?c=… » et
@@ -320,12 +514,11 @@
             // Une commande dont la réponse est déjà dans la page s'affiche sur place : elle
             // ne mène nulle part, et rediriger vers une adresse inventée pour elle ferait
             // d'une commodité une page à indexer.
-            _output = KnownOutputs.FirstOrDefault(
-                output => string.Equals(output, Command.Trim().ToLowerInvariant(), StringComparison.Ordinal));
+            _output = OutputFor(Command);
 
             if (_output is null)
             {
-                Navigation.NavigateTo(PathOf(RepositoryCommand.Parse(Command, _allRepositories)));
+                Navigation.NavigateTo(PathOf(RepositoryCommand.Parse(Command, _allRepositories, _directory?.Slug)));
                 return;
             }
         }
@@ -346,6 +539,7 @@
     private static string PathOf(RepositoryCommand command) => command switch
     {
         RepositoryCommand.Open open => "repos/" + open.Slug.Value,
+        RepositoryCommand.ChangeDirectory directory => QueryHelpers.AddQueryString(".", "cwd", directory.Slug.Value),
         RepositoryCommand.GoToPage { Page: SitePage.About } => "about",
         RepositoryCommand.Filter filter => PathOf(filter.Value),
         _ => ".",

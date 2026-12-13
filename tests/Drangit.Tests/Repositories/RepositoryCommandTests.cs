@@ -119,11 +119,67 @@ public sealed class RepositoryCommandTests
     }
 
     [Fact]
-    public void Parse_cd_VersUnDepot_OuvreSaFiche()
+    public void Parse_cd_VersUnDepot_EntreDansSonDossier()
     {
-        // « cd » sur un dossier de dépôt fait ce qu'on en attend.
-        Parse("cd asm").ShouldBeOfType<RepositoryCommand.Open>()
+        // ADR-0012 : « cd » change de dossier sans quitter le terminal ; la fiche reste à « open ».
+        Parse("cd asm").ShouldBeOfType<RepositoryCommand.ChangeDirectory>()
             .Slug.Value.ShouldBe("asm-gameboy-firstprog");
+    }
+
+    [Theory]
+    [InlineData("xdg-open asm")]
+    [InlineData("open asm")]
+    public void Parse_open_HorsDUnDossier_OuvreLaFiche(string ligne)
+    {
+        Parse(ligne).ShouldBeOfType<RepositoryCommand.Open>().Slug.Value.ShouldBe("asm-gameboy-firstprog");
+    }
+
+    private static readonly RepositorySlug DossierHuffman = RepositorySlug.FromName("Algorithme-de-Huffman", 1);
+
+    private static RepositoryCommand ParseDans(string ligne) =>
+        RepositoryCommand.Parse(ligne, Catalogue, DossierHuffman);
+
+    [Theory]
+    [InlineData("ls")]
+    [InlineData("ls -la")]
+    [InlineData("ll")]
+    [InlineData("cd .")]
+    public void Parse_DansUnDossier_lsSansCritere_ListeLeDossier(string ligne)
+    {
+        ParseDans(ligne).ShouldBeOfType<RepositoryCommand.ChangeDirectory>().Slug.ShouldBe(DossierHuffman);
+    }
+
+    [Fact]
+    public void Parse_DansUnDossier_lsAvecUnCritere_FiltreLesDepots()
+    {
+        // Un critère porte sur la liste des dépôts : la commande ramène à ~/repos.
+        ParseDans("ls --demo").ShouldBeOfType<RepositoryCommand.Filter>().Value.WithDemo.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("cd")]
+    [InlineData("cd ..")]
+    [InlineData("cd ~")]
+    [InlineData("cd /")]
+    public void Parse_DansUnDossier_cdVersLeHaut_RevientALaListe(string ligne)
+    {
+        ParseDans(ligne).ShouldBeOfType<RepositoryCommand.GoToPage>().Page.ShouldBe(SitePage.Home);
+    }
+
+    [Fact]
+    public void Parse_DansUnDossier_cdVersUnVoisin_PasseAuDepotVoisin()
+    {
+        ParseDans("cd ../asm").ShouldBeOfType<RepositoryCommand.ChangeDirectory>()
+            .Slug.Value.ShouldBe("asm-gameboy-firstprog");
+    }
+
+    [Theory]
+    [InlineData("open")]
+    [InlineData("open .")]
+    [InlineData("xdg-open .")]
+    public void Parse_DansUnDossier_openSansCible_OuvreLaFicheDuDossier(string ligne)
+    {
+        ParseDans(ligne).ShouldBeOfType<RepositoryCommand.Open>().Slug.ShouldBe(DossierHuffman);
     }
 
     [Fact]

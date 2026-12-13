@@ -1,0 +1,104 @@
+using System.Globalization;
+using Drangit.Web.Repositories;
+
+namespace Drangit.Web.Components;
+
+/// <summary>
+/// Ce qu'un vrai shell Debian écrirait d'un dépôt, lu comme un dossier du compte.
+/// </summary>
+/// <remarks>
+/// L'accueil imite une session bash sur une Debian : la liste est un <c>ls -l</c>, l'en-tête
+/// un message de connexion. Les colonnes n'y sont pas décoratives — chacune traduit un état
+/// du dépôt dans le vocabulaire qu'un habitué lit sans légende.
+/// </remarks>
+public static class Terminal
+{
+    /// <summary>Taille d'un dossier sur ext4, celle que « ls -l » affiche presque toujours.</summary>
+    private const int DirectorySize = 4096;
+
+    /// <summary>
+    /// Le demi-an grégorien de GNU ls : au-delà, la date s'écrit avec l'année plutôt que l'heure.
+    /// </summary>
+    private static readonly TimeSpan RecentWindow = TimeSpan.FromSeconds(31_556_952 / 2);
+
+    /// <summary>Les droits d'un dépôt, tels que « ls -l » les écrit en tête de ligne.</summary>
+    /// <remarks>
+    /// Un dépôt avec démo est un lien — il pointe vers une autre adresse du même projet ; un
+    /// dépôt archivé est un dossier en lecture seule — on n'y écrit plus.
+    /// </remarks>
+    public static string ModeOf(Repository repository)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+
+        return repository switch
+        {
+            { HasDemo: true } => "lrwxrwxrwx",
+            { IsArchived: true } => "dr-xr-xr-x",
+            _ => "drwxr-xr-x",
+        };
+    }
+
+    /// <summary>La colonne de taille : un bloc pour un dossier, la longueur de la cible pour un lien.</summary>
+    public static int SizeOf(Repository repository)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+
+        return repository.HomepageUrl is { } target ? target.OriginalString.Length : DirectorySize;
+    }
+
+    /// <summary>Dit si « ls » écrirait l'heure de cette date plutôt que son année.</summary>
+    public static bool IsRecent(DateTimeOffset date, DateTimeOffset now) =>
+        date <= now && now - date < RecentWindow;
+
+    /// <summary>
+    /// La ligne qu'écrit <c>uptime</c>, la machine tournant depuis <paramref name="since"/>.
+    /// </summary>
+    /// <remarks>
+    /// Un seul utilisateur, une charge au repos : ce sont les seules valeurs qu'aucune donnée
+    /// du site ne saurait remplir, et un serveur de pages statiques ne fait guère plus.
+    /// </remarks>
+    public static string UptimeOf(DateTimeOffset since, DateTimeOffset now)
+    {
+        var elapsed = Elapsed(since, now);
+        var days = elapsed.Days > 0 ? $"{elapsed.Days} days, " : string.Empty;
+
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $" {now:HH:mm:ss} up {days}{elapsed.Hours,2}:{elapsed.Minutes:00},  1 user,  load average: 0.08, 0.03, 0.01");
+    }
+
+    /// <summary>La même durée, écrite comme la ligne « Uptime » de neofetch.</summary>
+    public static string DurationOf(DateTimeOffset since, DateTimeOffset now)
+    {
+        var elapsed = Elapsed(since, now);
+
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{elapsed.Days} days, {elapsed.Hours} hours, {elapsed.Minutes} mins");
+    }
+
+    private static TimeSpan Elapsed(DateTimeOffset since, DateTimeOffset now) =>
+        now > since ? now - since : TimeSpan.Zero;
+
+    /// <summary>
+    /// La date de la dernière connexion, au format d'asctime qu'écrit sshd : le dernier push
+    /// du catalogue, ou rien si aucun dépôt n'en a.
+    /// </summary>
+    public static string? LastLoginOf(IEnumerable<Repository> repositories)
+    {
+        ArgumentNullException.ThrowIfNull(repositories);
+
+        var last = repositories.Max(repository => repository.PushedAt);
+
+        if (last is not { } date)
+        {
+            return null;
+        }
+
+        var invariant = CultureInfo.InvariantCulture;
+
+        return string.Create(
+            invariant,
+            $"{date.ToString("ddd MMM", invariant)} {date.Day,2} {date.ToString("HH:mm:ss yyyy", invariant)}");
+    }
+}

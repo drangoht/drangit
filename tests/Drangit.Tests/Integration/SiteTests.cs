@@ -103,7 +103,60 @@ public sealed class SiteTests : IClassFixture<SiteFactoryFixture>
         // C'est une ligne de commande décorative : elle annonce ce que la liste affiche,
         // comme la sortie d'un programme le ferait, et reflète les critères posés.
         html.ShouldContain("class=\"cli__line\"");
-        html.ShouldContain("repos --list");
+        html.ShouldContain("</span> ls -l");
+    }
+
+    [Fact]
+    public async Task Accueil_EcritLePromptDuBashrcDeDebian()
+    {
+        var html = await CreateClient().GetStringAsync("/en/", CancellationToken.None);
+
+        // Le PS1 du .bashrc livré par Debian : utilisateur@hôte, deux-points, dossier, dollar.
+        // Chaque moitié a sa couleur, d'où une balise pour chacune.
+        html.ShouldContain("<span class=\"cli__userhost\">drangoht@drangit</span>:<span class=\"cli__cwd\">~/repos</span>$");
+    }
+
+    [Fact]
+    public async Task Accueil_TitreLaFenetreCommeLeFaitBash()
+    {
+        var html = await CreateClient().GetStringAsync("/en/", CancellationToken.None);
+
+        // Le titre que bash écrit dans la barre de l'émulateur : utilisateur@hôte: dossier.
+        html.ShouldContain("class=\"window__name\">drangoht@drangit: ~/repos</span>");
+    }
+
+    [Fact]
+    public async Task Accueil_NEcritRienDansLaLigneDeSaisie()
+    {
+        var html = await CreateClient().GetStringAsync("/en/", CancellationToken.None);
+
+        // Un terminal n'a pas de texte indicatif : la ligne est vide, le curseur attend.
+        html.ShouldNotContain("placeholder=");
+    }
+
+    [Fact]
+    public async Task Accueil_SOuvreSurLeMessageDeConnexionDeDebian()
+    {
+        var html = await CreateClient().GetStringAsync("/en/", CancellationToken.None);
+
+        html.ShouldContain("class=\"cli__motd\"");
+        html.ShouldContain("Linux drangit ");
+        html.ShouldContain("Debian GNU/Linux comes with ABSOLUTELY NO WARRANTY");
+        // La dernière connexion est le dernier push : c'est la dernière fois que le compte
+        // est passé par là.
+        html.ShouldContain("Last login: Mon Jan  1 00:00:00 2024 from github.com");
+    }
+
+    [Fact]
+    public async Task Accueil_ListeLesDepotsCommeLsL()
+    {
+        var html = await CreateClient().GetStringAsync("/en/", CancellationToken.None);
+
+        // Pas d'en-têtes de colonnes : « ls -l » n'en écrit pas.
+        html.ShouldNotContain("listing__head");
+        html.ShouldContain("dr-xr-xr-x");
+        html.ShouldContain("lrwxrwxrwx");
+        html.ShouldContain("-&gt; https://huffman.example/");
     }
 
     [Fact]
@@ -183,6 +236,128 @@ public sealed class SiteTests : IClassFixture<SiteFactoryFixture>
 
         html.ShouldNotContain("class=\"cli__outputs\" hidden");
         html.ShouldContain("algorithms");
+    }
+
+    [Theory]
+    [InlineData("uname -a", "x86_64 GNU/Linux")]
+    [InlineData("cat /etc/os-release", "PRETTY_NAME=&quot;Debian GNU/Linux 13 (trixie)&quot;")]
+    [InlineData("apt install cowsay", "are you root?")]
+    [InlineData("apt moo", "Have you mooed today?")]
+    [InlineData("sudo rm -rf /", "is not in the sudoers file")]
+    [InlineData("neofetch", "Debian GNU/Linux 13 (trixie) x86_64")]
+    [InlineData("pwd", "/home/drangoht/repos")]
+    public async Task Prompt_SansJavaScript_UneCommandeSystemeEstRendueParLeServeur(string commande, string attendu)
+    {
+        var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?c=" + Uri.EscapeDataString(commande), UriKind.Relative), CancellationToken.None);
+
+        // Une commande système répond comme Debian, arguments compris, sans être prise pour
+        // une recherche : « cat /etc/os-release » n'est pas « open /etc/os-release ».
+        reponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var html = await reponse.Content.ReadAsStringAsync(CancellationToken.None);
+
+        html.ShouldNotContain("class=\"cli__outputs\" hidden");
+        html.ShouldContain(attendu);
+    }
+
+    [Fact]
+    public async Task Prompt_cdVersUnDepot_EntreDansSonDossier()
+    {
+        using var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?c=" + Uri.EscapeDataString("cd asm-gameboy"), UriKind.Relative), CancellationToken.None);
+
+        // ADR-0012 : le dossier courant voyage dans l'adresse de l'accueil.
+        reponse.StatusCode.ShouldBe(HttpStatusCode.Found);
+        reponse.Headers.Location!.PathAndQuery.ShouldBe("/en/?cwd=asm-gameboy-firstprog");
+    }
+
+    [Fact]
+    public async Task Accueil_DansLeDossierDUnDepot_ListeSesFichiers()
+    {
+        var html = await CreateClient().GetStringAsync("/en/?cwd=algorithme-de-huffman", CancellationToken.None);
+
+        html.ShouldContain("<span class=\"cli__cwd\">~/repos/Algorithme-de-Huffman</span>$");
+        html.ShouldContain("class=\"window__name\">drangoht@drangit: ~/repos/Algorithme-de-Huffman</span>");
+        html.ShouldContain("README.md");
+        html.ShouldContain("LICENSE");
+        html.ShouldContain("-&gt; https://huffman.example/");
+        // Le formulaire renvoie le dossier courant : la commande suivante s'y lit.
+        html.ShouldContain("name=\"cwd\" value=\"algorithme-de-huffman\"");
+    }
+
+    [Fact]
+    public async Task Accueil_DansUnDossier_SesFichiersSOuvrentParUnLien()
+    {
+        var html = await CreateClient().GetStringAsync("/en/?cwd=algorithme-de-huffman", CancellationToken.None);
+
+        // Sans JavaScript, un clic sur un fichier vaut « cat » : le dossier se parcourt aussi
+        // à la souris.
+        html.ShouldContain("href=\".?cwd=algorithme-de-huffman&amp;c=cat%20README.md\"");
+    }
+
+    [Theory]
+    [InlineData("cat README.md", "Huffman coding, in the browser")]
+    [InlineData("cat LICENSE", "SPDX-License-Identifier: MIT")]
+    [InlineData("cat .git/config", "url = https://github.com/drangoht/Algorithme-de-Huffman.git")]
+    [InlineData("tree", "1 directory, 4 files")]
+    [InlineData("pwd", "/home/drangoht/repos/Algorithme-de-Huffman")]
+    public async Task Prompt_DansUnDossier_SesFichiersSeLisentSansJavaScript(string commande, string attendu)
+    {
+        var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?cwd=algorithme-de-huffman&c=" + Uri.EscapeDataString(commande), UriKind.Relative),
+            CancellationToken.None);
+
+        reponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var html = await reponse.Content.ReadAsStringAsync(CancellationToken.None);
+
+        html.ShouldNotContain("class=\"cli__outputs\" hidden");
+        html.ShouldContain(attendu);
+    }
+
+    [Fact]
+    public async Task Prompt_DansUnDossier_cdPointPoint_RevientALaListe()
+    {
+        using var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?cwd=algorithme-de-huffman&c=" + Uri.EscapeDataString("cd .."), UriKind.Relative),
+            CancellationToken.None);
+
+        reponse.StatusCode.ShouldBe(HttpStatusCode.Found);
+        reponse.Headers.Location!.PathAndQuery.ShouldBe("/en/");
+    }
+
+    [Fact]
+    public async Task Prompt_DansUnDossier_openPoint_OuvreLaFiche()
+    {
+        using var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?cwd=algorithme-de-huffman&c=" + Uri.EscapeDataString("open ."), UriKind.Relative),
+            CancellationToken.None);
+
+        reponse.StatusCode.ShouldBe(HttpStatusCode.Found);
+        reponse.Headers.Location!.PathAndQuery.ShouldBe("/en/repos/algorithme-de-huffman");
+    }
+
+    [Fact]
+    public async Task Accueil_AvecUnDossierInconnu_RevientALaListe()
+    {
+        using var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?cwd=depot-fantome", UriKind.Relative), CancellationToken.None);
+
+        // Un dossier qui n'existe pas n'a pas d'adresse à lui : on retombe sur ~/repos.
+        reponse.StatusCode.ShouldBe(HttpStatusCode.Found);
+        reponse.Headers.Location!.PathAndQuery.ShouldBe("/en/");
+    }
+
+    [Fact]
+    public async Task Prompt_UneRechercheQuiCommenceCommeUneCommande_ResteUneRecherche()
+    {
+        using var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?c=" + Uri.EscapeDataString("find pwd"), UriKind.Relative), CancellationToken.None);
+
+        // Seul le premier mot désigne une commande : « pwd » plus loin dans la ligne est un
+        // terme cherché comme un autre.
+        reponse.StatusCode.ShouldBe(HttpStatusCode.Found);
     }
 
     [Fact]

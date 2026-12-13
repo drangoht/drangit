@@ -40,14 +40,29 @@ public abstract record RepositoryCommand
     /// <summary>Aller sur une page du site.</summary>
     public sealed record GoToPage(SitePage Page) : RepositoryCommand;
 
+    /// <summary>Entrer dans le dossier virtuel d'un dépôt, ou le lister quand on y est (ADR-0012).</summary>
+    public sealed record ChangeDirectory(RepositorySlug Slug) : RepositoryCommand;
+
     /// <summary>
-    /// Lit une ligne saisie et en déduit ce qu'elle demande.
+    /// Lit une ligne saisie depuis <c>~/repos</c> et en déduit ce qu'elle demande.
     /// </summary>
     /// <param name="line">Ligne telle que saisie, drapeaux compris.</param>
     /// <param name="catalogue">
     /// Dépôts connus, nécessaires pour résoudre le nom donné à <c>open</c> ou à <c>cd</c>.
     /// </param>
-    public static RepositoryCommand Parse(string? line, IReadOnlyList<Repository> catalogue)
+    public static RepositoryCommand Parse(string? line, IReadOnlyList<Repository> catalogue) =>
+        Parse(line, catalogue, workingDirectory: null);
+
+    /// <summary>
+    /// Lit une ligne saisie depuis un dossier, et en déduit ce qu'elle demande.
+    /// </summary>
+    /// <param name="line">Ligne telle que saisie, drapeaux compris.</param>
+    /// <param name="catalogue">Dépôts connus.</param>
+    /// <param name="workingDirectory">
+    /// Le dépôt dont on est dans le dossier, ou rien quand on est dans <c>~/repos</c>. Il
+    /// change le sens de <c>ls</c> sans critère, de <c>cd .</c> et d'<c>open</c> sans cible.
+    /// </param>
+    public static RepositoryCommand Parse(string? line, IReadOnlyList<Repository> catalogue, RepositorySlug? workingDirectory)
     {
         ArgumentNullException.ThrowIfNull(catalogue);
 
@@ -65,58 +80,100 @@ public abstract record RepositoryCommand
         {
             // « repos » et « ls » sont le verbe par défaut : les drapeaux qui suivent sont
             // les mêmes que sans eux.
-            "repos" or "ls" or "ll" or "dir" => new Filter(ToFilter(arguments)),
+            "repos" or "ls" or "ll" or "dir" => List(ToFilter(arguments), workingDirectory),
             "find" or "search" => new Filter(new RepositoryFilter { SearchTerm = Join(arguments) }),
-            "open" or "cat" => Resolve(arguments, catalogue),
-            "cd" => ChangeDirectory(arguments, catalogue),
+            "open" or "xdg-open" or "cat" => OpenTarget(arguments, catalogue, workingDirectory),
+            "cd" => ChangeDirectoryTo(Join(arguments), catalogue, workingDirectory),
             _ => new Filter(ToFilter(tokens)),
         };
     }
 
     /// <summary>
-    /// Ouvre le dépôt désigné, ou cherche le terme quand il n'en désigne pas exactement un.
+    /// Dans un dossier, « ls » sans critère le liste ; un critère porte sur les dépôts, et
+    /// ramène donc à leur liste.
     /// </summary>
-    /// <remarks>
-    /// Un nom ambigu — « huffman », que deux dépôts portent — ne produit pas d'erreur : la
-    /// recherche montre les candidats, et le visiteur choisit dans la liste, ce qu'il aurait
-    /// fait de toute façon.
-    /// </remarks>
-    private static RepositoryCommand Resolve(List<string> arguments, IReadOnlyList<Repository> catalogue)
+    private static RepositoryCommand List(RepositoryFilter filter, RepositorySlug? workingDirectory) =>
+        workingDirectory is { } directory && !filter.IsActive
+            ? new ChangeDirectory(directory)
+            : new Filter(filter);
+
+    /// <summary>
+    /// Ouvre le dépôt désigné, ou cherche le terme quand il n'en désigne pas exactement un.
+    /// Sans cible, ou avec « . », c'est le dossier courant qu'on ouvre.
+    /// </summary>
+    private static RepositoryCommand OpenTarget(
+        List<string> arguments, IReadOnlyList<Repository> catalogue, RepositorySlug? workingDirectory)
     {
         var name = Join(arguments);
+
+        if (workingDirectory is { } directory && name is "" or ".")
+        {
+            return new Open(directory);
+        }
 
         if (string.IsNullOrWhiteSpace(name))
         {
             return new Filter(RepositoryFilter.Empty);
         }
 
+        return Designated(name, catalogue) is { } repository
+            ? new Open(repository.Slug)
+            : new Filter(new RepositoryFilter { SearchTerm = name });
+    }
+
+    private static RepositoryCommand ChangeDirectoryTo(
+        string target, IReadOnlyList<Repository> catalogue, RepositorySlug? workingDirectory)
+    {
+        if (target == "." && workingDirectory is { } current)
+        {
+            return new ChangeDirectory(current);
+        }
+
+        // « ../voisin » : depuis un dossier de dépôt, le voisin est un autre dépôt.
+        if (target.StartsWith("../", StringComparison.Ordinal))
+        {
+            target = target[3..];
+        }
+
+        if (target is "" or "." or "/" or "~" or ".." or "../")
+        {
+            return new GoToPage(SitePage.Home);
+        }
+
+        if (IsAboutPage(target))
+        {
+            return new GoToPage(SitePage.About);
+        }
+
+        return Designated(target, catalogue) is { } repository
+            ? new ChangeDirectory(repository.Slug)
+            : new Filter(new RepositoryFilter { SearchTerm = target });
+    }
+
+    /// <summary>
+    /// Le dépôt qu'un nom désigne sans ambiguïté : le nom exact, ou le seul qui le contienne.
+    /// </summary>
+    /// <remarks>
+    /// Un nom ambigu — « huffman », que deux dépôts portent — ne désigne rien, et ne produit
+    /// pas d'erreur pour autant : la recherche montre les candidats, et le visiteur choisit
+    /// dans la liste, ce qu'il aurait fait de toute façon.
+    /// </remarks>
+    private static Repository? Designated(string name, IReadOnlyList<Repository> catalogue)
+    {
         var exact = catalogue.FirstOrDefault(
             repository => string.Equals(repository.Name, name, StringComparison.OrdinalIgnoreCase));
 
         if (exact is not null)
         {
-            return new Open(exact.Slug);
+            return exact;
         }
 
         var matches = catalogue
             .Where(repository => repository.Name.Contains(name, StringComparison.OrdinalIgnoreCase))
+            .Take(2)
             .ToList();
 
-        return matches.Count == 1
-            ? new Open(matches[0].Slug)
-            : new Filter(new RepositoryFilter { SearchTerm = name });
-    }
-
-    private static RepositoryCommand ChangeDirectory(List<string> arguments, IReadOnlyList<Repository> catalogue)
-    {
-        var target = Join(arguments);
-
-        return target switch
-        {
-            "" or "/" or "~" or ".." => new GoToPage(SitePage.Home),
-            _ when IsAboutPage(target) => new GoToPage(SitePage.About),
-            _ => Resolve(arguments, catalogue),
-        };
+        return matches.Count == 1 ? matches[0] : null;
     }
 
     private static bool IsAboutPage(string target) =>

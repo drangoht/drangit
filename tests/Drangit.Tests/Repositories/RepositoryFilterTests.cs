@@ -213,9 +213,10 @@ public sealed class RepositoryFilterTests
     }
 
     [Fact]
-    public void ToCommandLine_SansCritere_ListeToutLeCatalogue()
+    public void ToCommandLine_SansCritere_NEcritAucunDrapeau()
     {
-        RepositoryFilter.Empty.ToCommandLine().ShouldBe("--list");
+        // L'accueil écrit « ls -l » devant : sans critère, la commande se suffit.
+        RepositoryFilter.Empty.ToCommandLine().ShouldBeEmpty();
     }
 
     [Fact]

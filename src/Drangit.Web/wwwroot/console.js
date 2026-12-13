@@ -96,13 +96,37 @@
     /** Commandes traitées ici même, qui n'ont pas de bloc de sortie à afficher. */
     var LOCAL = ["clear", "history"];
 
+    function outputFor(name) {
+        return outputs.querySelector("[data-output='" + (window.CSS && CSS.escape ? CSS.escape(name) : name) + "']");
+    }
+
+    /**
+     * La sortie que désigne une ligne : la ligne entière d'abord — « apt moo » n'est pas
+     * « apt » —, son premier mot ensuite, pour que « uname -a » réponde comme « uname ».
+     * Le serveur résout dans le même ordre (Home.razor, OutputFor).
+     */
     function nameOf(line) {
-        var first = line.trim().split(/\s+/)[0].toLowerCase();
+        var normalized = line.trim().toLowerCase().split(/\s+/).join(" ");
+
+        if (!normalized) {
+            return "";
+        }
+
+        if (ALIASES[normalized] || outputFor(normalized)) {
+            return ALIASES[normalized] || normalized;
+        }
+
+        var first = normalized.split(" ")[0];
         return ALIASES[first] || first;
     }
 
-    function outputFor(name) {
-        return outputs.querySelector("[data-output='" + (window.CSS && CSS.escape ? CSS.escape(name) : name) + "']");
+    /**
+     * Les messages du shell lui-même, rédigés par le serveur comme le reste : le script ne
+     * fait qu'y glisser la valeur du moment.
+     */
+    function message(name, value) {
+        var template = outputs.querySelector("[data-message='" + name + "']");
+        return template ? template.textContent.replace("{0}", value) : value;
     }
 
     function append(node) {
@@ -119,7 +143,20 @@
     function echo(line) {
         var element = document.createElement("p");
         element.className = "cli__echo";
-        element.textContent = (prompt ? prompt.textContent.trim() + " " : "") + line;
+
+        // L'invite est recopiée avec ses balises, pour garder ses deux couleurs : c'est ainsi
+        // qu'un terminal la laisse au-dessus de chaque sortie.
+        if (prompt) {
+            var copy = document.createElement("span");
+            copy.className = "cli__prompt";
+            prompt.childNodes.forEach(function (node) {
+                copy.appendChild(node.cloneNode(true));
+            });
+            element.appendChild(copy);
+            element.appendChild(document.createTextNode(" "));
+        }
+
+        element.appendChild(document.createTextNode(line));
         append(element);
     }
 
@@ -205,36 +242,63 @@
         }
     }
 
+    /** Dit si la ligne se traite ici même, sans rien demander au serveur. */
+    function isLocal(line) {
+        var name = nameOf(line);
+        return !!name && (!!outputFor(name) || LOCAL.indexOf(name) >= 0);
+    }
+
+    /** Écrit la sortie d'une ligne locale ; l'écho, lui, est déjà fait. */
     function handle(line) {
         var name = nameOf(line);
 
-        if (!name) {
-            return false;
-        }
-
         if (name === "clear") {
             clear();
-            return true;
+            return;
         }
 
         var node = outputFor(name);
-
-        if (!node && LOCAL.indexOf(name) < 0) {
-            return false;
-        }
-
-        echo(line);
         tried[name] = true;
 
         if (name === "history") {
-            write(history.length
-                ? history.map(function (entry, index) { return "  " + (index + 1) + "  " + entry; }).join("\n")
-                : "");
-            return true;
+            var width = String(history.length).length;
+
+            write(history.map(function (entry, index) {
+                return " " + String(index + 1).padStart(Math.max(width, 4)) + "  " + entry;
+            }).join("\n"));
+            return;
         }
 
         show(name, node);
-        return true;
+    }
+
+    /**
+     * L'expansion d'historique de bash : « !! », « !42 », « !-2 », « !ls ». Rend la ligne
+     * développée, ou null quand l'évènement n'existe pas.
+     */
+    function expand(line) {
+        if (line.charAt(0) !== "!" || line.length < 2) {
+            return line;
+        }
+
+        var designator = line.slice(1).split(/\s/)[0];
+        var rest = line.slice(1 + designator.length);
+        var found;
+
+        if (designator === "!") {
+            found = history[history.length - 1];
+        } else if (/^-?\d+$/.test(designator)) {
+            var number = parseInt(designator, 10);
+            found = number > 0 ? history[number - 1] : history[history.length + number];
+        } else {
+            for (var index = history.length - 1; index >= 0 && found === undefined; index--) {
+                if (history[index].indexOf(designator) === 0) {
+                    found = history[index];
+                }
+            }
+        }
+
+        return found === undefined ? null : found + rest;
     }
 
     /** Vocabulaire de la complétion, lu dans la page : rien n'est répété ici. */
@@ -245,16 +309,19 @@
             pool.push(node.getAttribute("data-output"));
         });
 
+        // Les sujets et les langages se lisent dans les sorties de « topics » et de « langs » :
+        // ce sont les seuls endroits de la page qui les énumèrent (ADR 0010).
+        function facets(output, flag) {
+            pool = [];
+            outputs.querySelectorAll("[data-output='" + output + "'] li").forEach(function (item) {
+                pool.push(flag + item.firstChild.textContent.trim());
+            });
+        }
+
         if (word.indexOf("--topic=") === 0) {
-            pool = [];
-            document.querySelectorAll(".chips .chip").forEach(function (chip) {
-                pool.push("--topic=" + chip.firstChild.textContent.trim());
-            });
+            facets("topics", "--topic=");
         } else if (word.indexOf("--lang=") === 0) {
-            pool = [];
-            document.querySelectorAll("#lang option[value]:not([value=''])").forEach(function (option) {
-                pool.push("--lang=" + option.getAttribute("value"));
-            });
+            facets("langs", "--lang=");
         } else if (word.charAt(0) === "-") {
             pool = ["--topic=", "--lang=", "--demo", "--no-archived"];
         } else {
@@ -279,9 +346,55 @@
         });
     }
 
+    /** Le plus long début commun à toutes les propositions, sans tenir compte de la casse. */
+    function commonPrefix(words) {
+        var prefix = words[0];
+
+        words.forEach(function (word) {
+            while (word.toLowerCase().indexOf(prefix.toLowerCase()) !== 0) {
+                prefix = prefix.slice(0, -1);
+            }
+        });
+
+        return prefix;
+    }
+
+    /** Les propositions en colonnes, lues de haut en bas, comme bash les écrit sur 80 colonnes. */
+    function columns(words) {
+        var width = Math.max.apply(null, words.map(function (word) { return word.length; })) + 2;
+        var perLine = Math.max(1, Math.floor(80 / width));
+        var rows = Math.ceil(words.length / perLine);
+        var lines = [];
+
+        for (var row = 0; row < rows; row++) {
+            var line = "";
+
+            for (var column = 0; column < perLine; column++) {
+                var word = words[column * rows + row];
+
+                if (word !== undefined) {
+                    line += word.padEnd(width);
+                }
+            }
+
+            lines.push(line.trimEnd());
+        }
+
+        return lines.join("\n");
+    }
+
+    var tabPressedLast = false;
+
+    /**
+     * La complétion de bash : un seul candidat se complète d'un coup, suivi d'une espace ;
+     * plusieurs se complètent jusqu'à leur début commun ; un second Tab les liste.
+     */
     function complete() {
         var parts = input.value.split(/\s+/);
         var word = parts[parts.length - 1];
+        var again = tabPressedLast;
+
+        tabPressedLast = true;
 
         if (!word) {
             return;
@@ -289,12 +402,64 @@
 
         var matches = candidates(word);
 
+        if (matches.length === 0) {
+            return;
+        }
+
         if (matches.length === 1) {
             parts[parts.length - 1] = matches[0];
+            input.value = parts.join(" ") + (/=$/.test(matches[0]) ? "" : " ");
+            return;
+        }
+
+        var prefix = commonPrefix(matches);
+
+        if (prefix.length > word.length) {
+            parts[parts.length - 1] = prefix;
             input.value = parts.join(" ");
-        } else if (matches.length > 1) {
+        } else if (again) {
             echo(input.value);
-            write(matches.slice(0, 16).join("   "), "cli__hint");
+            write(columns(matches), "cli__hint");
+        }
+    }
+
+    /** Le dossier courant d'une page, tel que son invite l'écrit. */
+    function cwdOf(page) {
+        var cwd = page.querySelector(".cli__form .cli__cwd");
+        return cwd ? cwd.textContent : "";
+    }
+
+    /**
+     * Fait sienne la page d'un autre dossier : son invite, son titre, le champ caché qui
+     * renvoie le dossier au serveur, et ses sorties — celles d'un dossier de dépôt dépendent
+     * du dépôt (« cat README.md », « tree »), le script doit donc reprendre celles de la page
+     * qu'il est allé chercher.
+     */
+    function moveTo(page, fetchedOutputs) {
+        var fetchedPrompt = page.querySelector(".cli__form .cli__prompt");
+        var fetchedTitle = page.querySelector(".window__name");
+        var title = document.querySelector(".window__name");
+        var fetchedCwd = page.querySelector(".cli__form input[name='cwd']");
+        var cwd = form.querySelector("input[name='cwd']");
+
+        if (fetchedPrompt) {
+            prompt.replaceChildren.apply(prompt, Array.prototype.slice.call(fetchedPrompt.childNodes));
+        }
+
+        if (fetchedTitle && title) {
+            title.textContent = fetchedTitle.textContent;
+        }
+
+        if (cwd) {
+            cwd.remove();
+        }
+
+        if (fetchedCwd) {
+            form.appendChild(fetchedCwd);
+        }
+
+        if (fetchedOutputs) {
+            outputs.replaceChildren.apply(outputs, Array.prototype.slice.call(fetchedOutputs.childNodes));
         }
     }
 
@@ -311,7 +476,18 @@
      * échoué, auquel cas la navigation ordinaire reste le filet.
      */
     function fetchInto(line, action) {
-        var url = action + (action.indexOf("?") < 0 ? "?" : "&") + "c=" + encodeURIComponent(line);
+        // Les mêmes champs que le formulaire aurait envoyés : la ligne, et le dossier courant
+        // quand on est dans celui d'un dépôt.
+        var parameters = new URLSearchParams();
+        var cwd = form.querySelector("input[name='cwd']");
+
+        if (cwd) {
+            parameters.set("cwd", cwd.value);
+        }
+
+        parameters.set("c", line);
+
+        var url = action + (action.indexOf("?") < 0 ? "?" : "&") + parameters.toString();
 
         window.fetch(url, { headers: { "Accept": "text/html" } })
             .then(function (response) {
@@ -329,11 +505,25 @@
                 }
 
                 // La ligne de commande du fragment ferait doublon : l'écho, juste au-dessus,
-                // montre déjà ce qui a été tapé.
+                // montre déjà ce qui a été tapé. Sauf quand le dossier a changé : après un
+                // « cd », elle montre la nouvelle invite et le « ls -la » qui suit (ADR-0012).
                 var echoed = screenful.querySelector(".cli__line");
+                var moved = cwdOf(page) !== cwdOf(document);
 
-                if (echoed) {
+                if (echoed && !moved) {
                     echoed.remove();
+                }
+
+                // Les sorties du fragment sont masquées et feraient double emploi avec celles
+                // de la page, qui reprennent leur place ci-dessous.
+                var fetchedOutputs = screenful.querySelector(".cli__outputs");
+
+                if (fetchedOutputs) {
+                    fetchedOutputs.remove();
+                }
+
+                if (moved) {
+                    moveTo(page, fetchedOutputs);
                 }
 
                 screenful.classList.add("cli__output");
@@ -349,7 +539,35 @@
     }
 
     form.addEventListener("submit", function (event) {
-        var line = input.value.trim();
+        var typed = input.value.trim();
+        var line = expand(typed);
+
+        stopSearch();
+
+        if (!typed) {
+            // Entrée sur une ligne vide : une nouvelle invite, rien d'autre.
+            event.preventDefault();
+            echo("");
+            return;
+        }
+
+        if (line === null) {
+            event.preventDefault();
+            echo(typed);
+            write(message("event-not-found", typed.split(/\s/)[0]));
+            input.value = "";
+            return;
+        }
+
+        if (line !== typed) {
+            // Bash montre ce qu'il a développé avant de l'exécuter, et l'enregistre développé.
+            event.preventDefault();
+            echo(typed);
+            write(line);
+            input.value = line;
+        } else if (line) {
+            echo(line);
+        }
 
         if (line) {
             // Avant le départ du formulaire : quand la commande navigue, ce code ne sera
@@ -357,8 +575,9 @@
             remember(line);
         }
 
-        if (handle(line)) {
+        if (isLocal(line)) {
             event.preventDefault();
+            handle(line);
             input.value = "";
             return;
         }
@@ -368,9 +587,11 @@
         // recharger la page et d'effacer ce qui précède.
         if (line && window.fetch && window.DOMParser) {
             event.preventDefault();
-            echo(line);
             fetchInto(line, form.getAttribute("action") || ".");
             input.value = "";
+        } else if (line !== typed) {
+            // Sans fetch, la ligne développée part par le formulaire, comme une saisie.
+            form.submit();
         }
     });
 
@@ -391,11 +612,165 @@
         window.location.reload();
     });
 
+    // Le curseur en bloc de GNOME Terminal, à la place du trait du navigateur. Le champ reste
+    // un vrai champ — sélection, copier-coller, saisie mobile — ; le bloc n'en est que
+    // l'image, posée à la colonne du caret. Sans ce script, le trait reste, et rien ne manque.
+    var field = document.createElement("span");
+    var cursor = document.createElement("span");
+
+    field.className = "cli__field";
+    cursor.className = "cli__cursor";
+    cursor.setAttribute("aria-hidden", "true");
+    input.parentNode.insertBefore(field, input);
+    field.appendChild(input);
+    field.appendChild(cursor);
+    form.classList.add("cli__form--cursor");
+
+    function placeCursor() {
+        var column = input.selectionStart === null ? input.value.length : input.selectionStart;
+
+        cursor.style.left = "calc(" + column + "ch - " + input.scrollLeft + "px)";
+
+        // Un terminal cesse de clignoter pendant qu'on tape : on relance le cycle à chaque
+        // mouvement pour que le bloc reste plein tant que les touches s'enchaînent.
+        cursor.style.animation = "none";
+        void cursor.offsetWidth;
+        cursor.style.animation = "";
+    }
+
+    ["input", "keyup", "click", "focus", "select"].forEach(function (type) {
+        input.addEventListener(type, placeCursor);
+    });
+
+    document.addEventListener("selectionchange", function () {
+        if (document.activeElement === input) {
+            placeCursor();
+        }
+    });
+
     // Le curseur est dans la ligne de commande dès l'arrivée : on ouvre un terminal pour y
     // taper. `preventScroll` évite que la page saute jusqu'au champ, qui est en bas du cadre.
     input.focus({ preventScroll: true });
+    placeCursor();
+
+    /**
+     * La recherche arrière de readline (Ctrl+R). Tant qu'elle dure, l'invite devient
+     * « (reverse-i-search)`…': » et la ligne montre la commande trouvée ; les touches tapées
+     * allongent la recherche au lieu d'écrire.
+     */
+    var search = null;
+
+    function showSearch() {
+        var failed = search.query && search.match === -1;
+
+        prompt.textContent = message(failed ? "reverse-search-failed" : "reverse-search", search.query);
+
+        if (search.match >= 0) {
+            input.value = history[search.match];
+            var at = input.value.indexOf(search.query);
+            input.setSelectionRange(at, at);
+        }
+
+        placeCursor();
+    }
+
+    function findBackward(from) {
+        for (var index = from; index >= 0; index--) {
+            if (history[index].indexOf(search.query) >= 0) {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    function startSearch() {
+        search = { query: "", match: -1, original: input.value, prompt: Array.prototype.slice.call(prompt.childNodes) };
+        showSearch();
+    }
+
+    function stopSearch() {
+        if (!search) {
+            return;
+        }
+
+        prompt.replaceChildren.apply(prompt, search.prompt);
+        search = null;
+        input.setSelectionRange(input.value.length, input.value.length);
+        placeCursor();
+    }
+
+    function searchKey(event) {
+        if (event.key === "r" && event.ctrlKey) {
+            var older = findBackward((search.match >= 0 ? search.match : history.length) - 1);
+
+            if (older >= 0) {
+                search.match = older;
+            }
+        } else if ((event.key === "g" || event.key === "c") && event.ctrlKey) {
+            input.value = search.original;
+            stopSearch();
+            return;
+        } else if (event.key === "Backspace" || (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey)) {
+            // La saisie passe par beforeinput, qui voit aussi les claviers virtuels et les
+            // méthodes de saisie, là où keydown ne voit qu'un clavier physique.
+            return;
+        } else {
+            // Échap, les flèches, Début, Fin : la commande trouvée reste sur la ligne, à éditer.
+            stopSearch();
+            return;
+        }
+
+        event.preventDefault();
+        showSearch();
+    }
+
+    input.addEventListener("beforeinput", function (event) {
+        // Entrée passe aussi par ici : l'annuler annulerait l'envoi du formulaire, qui
+        // exécute la commande trouvée.
+        if (!search || event.inputType === "insertLineBreak") {
+            return;
+        }
+
+        event.preventDefault();
+
+        if (event.inputType === "deleteContentBackward") {
+            search.query = search.query.slice(0, -1);
+            search.match = search.query ? findBackward(history.length - 1) : -1;
+        } else if (event.data) {
+            search.query += event.data;
+            search.match = findBackward(search.match >= 0 ? search.match : history.length - 1);
+        }
+
+        showSearch();
+    });
+
+    /** Coupe la ligne autour du curseur, comme les raccourcis d'effacement de readline. */
+    function cut(keepBefore) {
+        var at = input.selectionStart;
+
+        input.value = keepBefore ? input.value.slice(0, at) : input.value.slice(at);
+        at = keepBefore ? at : 0;
+        input.setSelectionRange(at, at);
+    }
 
     input.addEventListener("keydown", function (event) {
+        if (event.key === "Enter") {
+            return;
+        }
+
+        if (search) {
+            searchKey(event);
+            return;
+        }
+
+        if (event.key !== "Tab") {
+            tabPressedLast = false;
+        }
+
+        var ctrl = event.ctrlKey && !event.altKey && !event.metaKey;
+        var length = input.value.length;
+
         if (event.key === "ArrowUp" && historyIndex > 0) {
             event.preventDefault();
             historyIndex--;
@@ -407,9 +782,40 @@
         } else if (event.key === "Tab") {
             event.preventDefault();
             complete();
-        } else if (event.key === "l" && event.ctrlKey) {
+        } else if (ctrl && event.key === "l") {
             event.preventDefault();
             clear();
+        } else if (ctrl && event.key === "c") {
+            // Avec une sélection, Ctrl+C reste la copie du navigateur : on ne vole pas le
+            // presse-papiers à qui voulait copier une commande.
+            if (input.selectionStart !== input.selectionEnd) {
+                return;
+            }
+
+            event.preventDefault();
+            echo(input.value + "^C");
+            input.value = "";
+            historyIndex = history.length;
+        } else if (ctrl && event.key === "d" && !input.value) {
+            // Ctrl+D sur une ligne vide ferme la session, comme « exit ».
+            event.preventDefault();
+            input.value = "exit";
+            form.requestSubmit ? form.requestSubmit() : form.submit();
+        } else if (ctrl && event.key === "r") {
+            event.preventDefault();
+            startSearch();
+        } else if (ctrl && event.key === "a") {
+            event.preventDefault();
+            input.setSelectionRange(0, 0);
+        } else if (ctrl && event.key === "e") {
+            event.preventDefault();
+            input.setSelectionRange(length, length);
+        } else if (ctrl && event.key === "u") {
+            event.preventDefault();
+            cut(false);
+        } else if (ctrl && event.key === "k") {
+            event.preventDefault();
+            cut(true);
         }
     });
 }());

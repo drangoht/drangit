@@ -125,9 +125,6 @@
   <data name="Prompt.Label" xml:space="preserve">
     <value>Command line</value>
   </data>
-  <data name="Prompt.Placeholder" xml:space="preserve">
-    <value>a name to search for, or --topic=unity, open &lt;repository&gt;, cd about</value>
-  </data>
   <data name="Repo.Stars" xml:space="preserve">
     <value>Stars</value>
   </data>
@@ -223,6 +220,9 @@
 
 Move around
   open &lt;repository&gt;    open a repository page
+  cd &lt;repository&gt;      enter a repository's directory
+  cat README.md  tree  read the directory you are in
+  open .               open the page of the repository you are in
   cd about             go to the About page
   cd /                 back to the list
 
@@ -237,7 +237,19 @@ Comfort
   clear                clear the screen (Ctrl+L)
   history              commands typed so far
   ↑ ↓                  recall a command
-  Tab                  complete a command, a topic, a repository
+  Tab                  complete a command, a topic, a repository (twice: list them)
+  !!  !42  !ls         run again the last command, number 42, the last starting with ls
+  Ctrl+C               abandon the line
+  Ctrl+R               search the history
+  Ctrl+A  Ctrl+E       go to the start, to the end of the line
+  Ctrl+U  Ctrl+K       erase up to the start, up to the end of the line
+
+System
+  uname -a             the kernel
+  hostname  pwd        the machine, the current directory
+  date  uptime         the time, and how long the machine has been up
+  neofetch             the system at a glance
+  cat /etc/os-release  the distribution
 
 A few commands are of no use whatsoever: "eggs" lists them.</value>
   </data>
@@ -272,11 +284,9 @@ far more than the cache consumes.</value>
     <value>there is no way out</value>
   </data>
   <data name="Prompt.Sudo" xml:space="preserve">
-    <value>removing /en/repos …
-removing /en/about …
-removing wwwroot/app.css …
-
-… no. This is a static site: it grows back on the next build.</value>
+    <value>[sudo] password for drangoht:
+drangoht is not in the sudoers file.
+This incident has been reported to the administrator.</value>
   </data>
   <data name="Prompt.Matrix" xml:space="preserve">
     <value>Wake up, Neo. You have repositories to maintain.</value>
@@ -296,7 +306,10 @@ HTTP 418 — I'm a teapot.</value>
 (or type "clear", it is faster)</value>
   </data>
   <data name="Prompt.Exit" xml:space="preserve">
-    <value>This console has no exit. The site does: close the tab.</value>
+    <value>logout
+Connection to drangit closed.
+
+(the tab, however, stays open: closing it is up to you.)</value>
   </data>
   <data name="Prompt.Stats.Repositories" xml:space="preserve">
     <value>public repositories</value>
@@ -317,16 +330,10 @@ HTTP 418 — I'm a teapot.</value>
     <value>type "help" for the list of commands, or click an example below the window.</value>
   </data>
   <data name="Prompt.Hints" xml:space="preserve">
-    <value>help lists everything · Tab completes · ↑ ↓ history · Ctrl+L clears</value>
+    <value>help lists everything · Tab completes · ↑ ↓ history · Ctrl+R searches · Ctrl+C cancels · Ctrl+L clears</value>
   </data>
   <data name="Prompt.Examples" xml:space="preserve">
     <value>Example commands</value>
-  </data>
-  <data name="Listing.Name" xml:space="preserve">
-    <value>repository</value>
-  </data>
-  <data name="Listing.Pushed" xml:space="preserve">
-    <value>pushed</value>
   </data>
   <data name="Home.More" xml:space="preserve">
     <value>… and {0} more</value>
@@ -336,5 +343,77 @@ HTTP 418 — I'm a teapot.</value>
   </data>
   <data name="Home.RepoCountOf" xml:space="preserve">
     <value>{0} repositories of {1}</value>
+  </data>
+  <data name="Motd.Kernel" xml:space="preserve">
+    <value>Linux {0} 6.12.48+deb13-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.48-1 (2025-09-20) x86_64</value>
+  </data>
+  <data name="Motd.Legal" xml:space="preserve">
+    <value>The programs included with the Debian GNU/Linux system are free software;
+the exact distribution terms for each program are described in the
+individual files in /usr/share/doc/*/copyright.
+
+Debian GNU/Linux comes with ABSOLUTELY NO WARRANTY, to the extent
+permitted by applicable law.</value>
+  </data>
+  <data name="Motd.LastLogin" xml:space="preserve">
+    <value>Last login: {0} from github.com</value>
+  </data>
+  <data name="Listing.DateRecent" xml:space="preserve">
+    <value>MMM d HH:mm</value>
+  </data>
+  <data name="Listing.DateOld" xml:space="preserve">
+    <value>MMM d  yyyy</value>
+  </data>
+  <data name="Terminal.DateFormat" xml:space="preserve">
+    <value>ddd MMM d HH:mm:ss 'UTC' yyyy</value>
+  </data>
+  <data name="Terminal.OsRelease" xml:space="preserve">
+    <value>PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+NAME="Debian GNU/Linux"
+VERSION_ID="13"
+VERSION="13 (trixie)"
+VERSION_CODENAME=trixie
+DEBIAN_VERSION_FULL=13.2
+ID=debian
+HOME_URL="https://www.debian.org/"
+SUPPORT_URL="https://www.debian.org/support"
+BUG_REPORT_URL="https://bugs.debian.org/"</value>
+  </data>
+  <data name="Terminal.Apt" xml:space="preserve">
+    <value>E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)
+E: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), are you root?</value>
+  </data>
+  <data name="Terminal.AptMoo" xml:space="preserve">
+    <value>                 (__)
+                 (oo)
+           /------\/
+          / |    ||
+         *  /\---/\
+            ~~   ~~
+..."Have you mooed today?"...</value>
+  </data>
+  <data name="Prompt.Eggs.AptMoo" xml:space="preserve">
+    <value>ask the package manager</value>
+  </data>
+  <data name="Terminal.Neofetch" xml:space="preserve">
+    <value>OS: Debian GNU/Linux 13 (trixie) x86_64
+Host: {0}
+Kernel: 6.12.48+deb13-amd64
+Uptime: {1}
+Packages: {2} (git)
+Shell: bash 5.2.37
+Terminal: gnome-terminal
+Font: DejaVu Sans Mono
+Languages: {3}
+Stars: {4}</value>
+  </data>
+  <data name="Terminal.EventNotFound" xml:space="preserve">
+    <value>bash: {0}: event not found</value>
+  </data>
+  <data name="Terminal.ReverseSearch" xml:space="preserve">
+    <value>(reverse-i-search)`{0}': </value>
+  </data>
+  <data name="Terminal.ReverseSearchFailed" xml:space="preserve">
+    <value>(failed reverse-i-search)`{0}': </value>
   </data>
 </root>

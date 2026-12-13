@@ -122,10 +122,20 @@ docker compose up -d          # lit .env (voir .env.example)
   tout le reste. **Ajouter une commande d'information, c'est ajouter un `<div data-output="…">`
   dans `Home.razor`** — le script n'a pas à le savoir, et le texte reste dans les `.resx`.
   Ajouter une commande qui filtre ou qui navigue, c'est un cas dans le parseur, avec son test.
+- **Une sortie se résout par la ligne entière, puis par son premier mot**, côté serveur
+  (`OutputFor` dans `Home.razor`) comme côté script (`nameOf`) : `apt moo` a son propre bloc,
+  `uname -a` répond par celui d'`uname`. Les messages du shell que le script complète
+  (`event not found`, `reverse-i-search`) sont des `<span data-message="…">` rendus par le
+  serveur : le script n'écrit aucun texte.
 - **Une commande qui filtre ne recharge plus la page** (ADR 0011) : le script va chercher la
   sortie au serveur et l'empile, comme un terminal. Il n'extrait que `.cli__screenful` — jamais
   `.cli__intro`, sans quoi la bannière se répéterait à chaque commande — et rend la main au
-  navigateur dès que la réponse n'en contient pas, ce qui est le cas de `open` et de `cd`.
+  navigateur dès que la réponse n'en contient pas, ce qui est le cas de `open`.
+- **`cd <dépôt>` entre dans un dossier virtuel** (ADR 0012) : `?cwd=<slug>` sur l'accueil,
+  renvoyé par un champ caché du formulaire. Le dossier ne montre que ce que le catalogue sait
+  (`RepositoryDirectory`) — aucune requête GitHub de plus. Ses sorties (`cat readme.md`,
+  `tree`…) dépendent du dépôt : après un `cd` chargé par le script, `moveTo` reprend l'invite,
+  le titre, le champ caché et les sorties de la page rapportée.
 - **`console.js` n'est couvert par aucun test** (ADR 0008) : toute retouche se vérifie dans le
   navigateur — `help`, `stats`, `eggs`, la complétion `Tab`, l'historique, et surtout qu'une
   commande de filtre **n'est pas** interceptée.

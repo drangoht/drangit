@@ -77,7 +77,7 @@ public sealed record RepositoryFilter
             flags.Add(Quote(SearchTerm));
         }
 
-        return flags.Count > 0 ? string.Join(' ', flags) : "--list";
+        return string.Join(' ', flags);
     }
 
     /// <summary>Met un terme entre guillemets s'il ne tiendrait pas en un seul mot.</summary>
