@@ -258,11 +258,6 @@ code {
     padding-block: 2.5rem 4rem;
 }
 
-.page-title {
-    font-size: clamp(1.75rem, 1.2rem + 2vw, 2.5rem);
-    letter-spacing: -0.02em;
-}
-
 .page-intro {
     color: var(--text-muted);
     max-width: 60ch;
@@ -286,41 +281,6 @@ code {
     color: var(--text-muted);
     font-size: 0.9rem;
     margin-block: 1.5rem 1rem;
-}
-
-/* --- Boutons -------------------------------------------------------------- */
-
-.button {
-    display: inline-block;
-    padding: 0.55rem 1.1rem;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    font-weight: 600;
-    font-size: 0.95rem;
-    cursor: pointer;
-    transition: background var(--transition), color var(--transition);
-}
-
-.button--primary {
-    background: var(--accent);
-    color: var(--accent-contrast);
-}
-
-.button--primary:hover {
-    background: var(--accent-hover);
-    color: var(--accent-contrast);
-    text-decoration: none;
-}
-
-.button--ghost {
-    border-color: var(--border-strong);
-    color: var(--text-muted);
-    background: none;
-}
-
-.button--ghost:hover {
-    color: var(--text);
-    text-decoration: none;
 }
 
 /* --- Fenêtre de terminal -------------------------------------------------- */
@@ -1017,7 +977,9 @@ h1.cli__note {
     overflow-wrap: anywhere;
 }
 
-.man__body.shots {
+.man__body/* --- Captures d'un dépôt ------------------------------------------------- */
+
+.shots {
     max-width: none;
     margin-top: 0.3em;
 }
@@ -1074,102 +1036,6 @@ h1.cli__note {
     }
 }
 
-/* --- Illustration d'un dépôt ---------------------------------------------- */
-
-/* La vignette est dessinée, pas chargée : la teinte vient du langage, l'inclinaison du
-   dégradé du nom — sans quoi deux dépôts du même langage auraient la même image. Elle se lit
-   comme une ligne de terminal, et la trame de balayage lui donne le grain d'un écran sans
-   rien masquer. La trame est une couche de fond et non un pseudo-élément : la capture se
-   pose par-dessus en position absolue, et un ::after passerait devant elle. */
-.cover {
-    position: relative;
-    aspect-ratio: 2 / 1;
-    overflow: hidden;
-    /* En flux, et non le langage calé en absolu : un nom de dépôt à rallonge passait par
-       -dessus la pastille dès que la tuile se resserre — sur la fiche, par exemple. */
-    display: flex;
-    flex-direction: column;
-    /* En rem, et non en pourcentage : un padding en % se calcule sur la largeur du bloc
-       conteneur et non sur celle de la tuile — sur la fiche, il valait 78 px dans une tuile
-       de 350, et ne laissait plus de place au titre. */
-    padding: 0.9rem 1rem;
-    font-family: var(--mono);
-    background:
-        repeating-linear-gradient(
-            to bottom,
-            rgba(0, 0, 0, 0.16) 0 1px,
-            transparent 1px 3px
-        ),
-        linear-gradient(
-            var(--cover-angle, 45deg),
-            color-mix(in srgb, var(--cover-accent, var(--accent)) 34%, var(--bg-elevated)) 0%,
-            var(--bg) 58%
-        );
-}
-
-.cover__title {
-    margin: 0;
-    font-size: clamp(0.8rem, 0.45rem + 1.25vw, 1.05rem);
-    font-weight: 600;
-    line-height: 1.35;
-    color: var(--text);
-    /* Les noms de dépôts sont longs et sans espaces : sans cela, un nom déborde la tuile.
-       Au-delà de trois lignes il est coupé — la carte l'écrit en entier juste en dessous.
-       Une hauteur maximale plutôt que `line-clamp` : le clamp exige un display que le
-       conteneur flex remplace, et le titre se retrouve alors réduit à rien. */
-    overflow-wrap: anywhere;
-    flex: none;
-    max-height: 4.05em;
-    overflow: hidden;
-}
-
-/* Le prompt : il annonce qu'on lit une ligne de terminal, avant même de lire le nom.
-   Il prend la teinte écrite du langage, et non celle du fond : les plus sombres — le bleu
-   nuit de PowerShell, celui de Lua — disparaîtraient ici. */
-.cover__title::before {
-    content: "$ ";
-    color: var(--cover-ink, var(--accent));
-}
-
-.cover__owner {
-    color: var(--text-muted);
-}
-
-.cover__language {
-    margin-top: auto;
-    padding-top: 0.4rem;
-    font-size: 0.7rem;
-    color: var(--text-muted);
-}
-
-/* La pastille de langage, à la convention de GitHub : la teinte dit le langage avant le mot. */
-.cover__language::before {
-    content: "";
-    display: inline-block;
-    width: 0.55rem;
-    height: 0.55rem;
-    margin-right: 0.35rem;
-    border-radius: 50%;
-    background: var(--cover-ink, var(--accent));
-}
-
-/* Posée par-dessus la vignette, qu'elle recouvre entièrement quand elle arrive. Si elle
-   n'arrive pas, `onerror` la retire et la vignette dessinée reste visible. */
-.cover__image {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
-/* Variante fiche : une tuile à côté du titre, pas une bande pleine largeur. */
-.cover--card {
-    width: min(22rem, 100%);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-}
-
 /* --- Métadonnées chiffrées ------------------------------------------------ */
 
 .facts {
@@ -1199,7 +1065,6 @@ h1.cli__note {
 /* --- Badges et sujets ----------------------------------------------------- */
 
 .badges,
-.tags,
 .shots,
 .site-footer__links {
     list-style: none;
@@ -1234,131 +1099,6 @@ h1.cli__note {
     color: var(--warning);
 }
 
-.tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-}
-
-.tag {
-    display: inline-block;
-    padding: 0.25rem 0.7rem;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-sm);
-    font-size: 0.85rem;
-    color: var(--text-muted);
-}
-
-.tag:hover {
-    color: var(--text);
-    border-color: var(--accent);
-    text-decoration: none;
-}
-
-/* --- Fiche dépôt ---------------------------------------------------------- */
-
-/* Le retour à gauche, la langue à droite : c'est tout ce que ces pages gardent de l'ancien
-   bandeau, et il n'y a rien entre les deux. */
-.breadcrumb {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 1.5rem;
-    font-size: 0.9rem;
-}
-
-.repo__header {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2rem;
-    align-items: flex-start;
-}
-
-.repo__intro {
-    flex: 1 1 20rem;
-}
-
-.repo__fullname {
-    margin-top: -0.75rem;
-    color: var(--text-muted);
-}
-
-.repo__tagline {
-    color: var(--text-muted);
-    font-size: 1.1rem;
-    max-width: 55ch;
-}
-
-.repo__facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1.5rem;
-    margin: 1.5rem 0;
-}
-
-.repo__facts dt {
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-muted);
-    margin-bottom: 0.35rem;
-}
-
-.repo__facts dd {
-    margin: 0;
-    font-size: 0.95rem;
-}
-
-.repo__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-}
-
-.repo__clone {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    margin-top: 1.5rem;
-    max-width: 34rem;
-}
-
-.repo__clone label {
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-muted);
-}
-
-.repo__clone input {
-    width: 100%;
-    padding: 0.55rem 0.7rem;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-sm);
-    background: var(--bg-input);
-    color: var(--text);
-    font-family: var(--mono);
-    font-size: 0.85rem;
-}
-
-.repo__section {
-    margin-top: 3rem;
-    padding-top: 2rem;
-    border-top: 1px solid var(--border);
-}
-
-.repo__section h2 {
-    font-size: 1.2rem;
-}
-
-.repo__section p {
-    max-width: 70ch;
-}
-
 .shots {
     display: grid;
     gap: 1rem;
@@ -1369,15 +1109,6 @@ h1.cli__note {
     width: 100%;
     border-radius: var(--radius-sm);
     border: 1px solid var(--border);
-}
-
-.prose {
-    max-width: 65ch;
-}
-
-.prose h2 {
-    margin-top: 2rem;
-    font-size: 1.2rem;
 }
 
 /* --- Pied de page --------------------------------------------------------- */

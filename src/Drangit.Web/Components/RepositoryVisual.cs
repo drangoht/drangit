@@ -1,5 +1,4 @@
 using System.Globalization;
-using Drangit.Web.Repositories;
 
 // Volontairement hors du dossier Shared : « Shared » est un mot réservé de Visual Basic,
 // que l'analyseur CA1716 refuse dans un nom d'espace de noms. Les composants .razor du
@@ -7,21 +6,12 @@ using Drangit.Web.Repositories;
 namespace Drangit.Web.Components;
 
 /// <summary>
-/// De quoi dessiner une couverture pour un dépôt qui n'a pas d'illustration.
+/// La teinte du langage d'un dépôt, telle que <c>ls -l</c> l'écrit sur le fond sombre du
+/// terminal.
 /// </summary>
 /// <remarks>
-/// <para>
-/// GitHub sait produire une image par dépôt (<c>opengraph.githubassets.com</c>), et le site
-/// s'en sert — mais pour les <em>aperçus de partage</em>, ce à quoi elle est destinée. En
-/// vignette, elle ne vaut rien : c'est une carte blanche qui réécrit le nom, la description
-/// et les compteurs, déjà affichés juste en dessous. Quarante-cinq d'entre elles font un mur
-/// de rectangles identiques, et chacune coûte une requête vers un tiers.
-/// </para>
-/// <para>
-/// On dessine donc la vignette nous-mêmes, à partir de ce qui distingue vraiment un dépôt
-/// d'un autre : son langage — d'où la couleur — et son nom — d'où les initiales et
-/// l'inclinaison. Aucun octet ne traverse le réseau, et la grille se lit d'un coup d'œil.
-/// </para>
+/// Elle servait aussi à dessiner une vignette par dépôt, retirée avec les pages web
+/// (ADR-0015) : il n'en reste que la couleur du langage dans la liste.
 /// </remarks>
 public static class RepositoryVisual
 {
@@ -67,7 +57,7 @@ public static class RepositoryVisual
         };
 
     /// <summary>
-    /// Luminance relative en deçà de laquelle une teinte ne se lit plus sur la vignette.
+    /// Luminance relative en deçà de laquelle une teinte ne se lit plus sur le fond du terminal.
     /// </summary>
     /// <remarks>
     /// Seuil constaté à l'œil sur les langages du compte, pas une valeur normative : au-dessus,
@@ -83,13 +73,12 @@ public static class RepositoryVisual
             : NeutralAccent;
 
     /// <summary>
-    /// Teinte du langage telle qu'elle s'écrit sur la vignette : la couleur officielle si elle
+    /// Teinte du langage telle qu'elle s'écrit dans le terminal : la couleur officielle si elle
     /// s'y lit, sa version éclaircie sinon.
     /// </summary>
     /// <remarks>
     /// Les couleurs de <c>linguist</c> sont faites pour une pastille sur le fond clair de
-    /// GitHub ; la vignette, elle, est sombre, et les plus foncées y disparaissent — le prompt
-    /// et la pastille avec. Un mélange à parts égales avec le blanc suffit dans tous les cas,
+    /// GitHub ; le terminal, lui, est sombre, et les plus foncées y disparaissent. Un mélange à parts égales avec le blanc suffit dans tous les cas,
     /// le noir pur compris, et garde la dominante : c'est tout ce qu'on demande à une pastille.
     /// </remarks>
     public static string InkOf(string? language)
@@ -132,42 +121,4 @@ public static class RepositoryVisual
         int.Parse(color.AsSpan(3, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture),
         int.Parse(color.AsSpan(5, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture)
     );
-
-    /// <summary>
-    /// Inclinaison du dégradé, entre 0 et 359 degrés, dérivée du nom.
-    /// </summary>
-    /// <remarks>
-    /// Sans elle, deux dépôts du même langage auraient exactement la même vignette. Le
-    /// calcul est un FNV-1a et non <c>string.GetHashCode</c> : ce dernier est rendu
-    /// aléatoire à chaque démarrage du processus, et la vignette d'un dépôt changerait
-    /// d'aspect à chaque redéploiement — y compris dans les caches des navigateurs.
-    /// </remarks>
-    public static int AngleOf(string name)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-
-        const uint offsetBasis = 2166136261;
-        const uint prime = 16777619;
-
-        var hash = offsetBasis;
-
-        foreach (var character in name)
-        {
-            hash = (hash ^ character) * prime;
-        }
-
-        return (int)(hash % 360);
-    }
-
-    /// <summary>
-    /// Variables CSS de la couverture d'un dépôt, à poser sur son élément.
-    /// </summary>
-    public static string StyleOf(Repository repository)
-    {
-        ArgumentNullException.ThrowIfNull(repository);
-
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"--cover-accent: {AccentOf(repository.Language)}; --cover-ink: {InkOf(repository.Language)}; --cover-angle: {AngleOf(repository.Name)}deg");
-    }
 }
