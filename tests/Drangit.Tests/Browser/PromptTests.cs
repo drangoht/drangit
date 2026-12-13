@@ -83,6 +83,46 @@ public sealed class PromptTests(BrowserSite site) : IClassFixture<BrowserSite>
     }
 
     [Fact]
+    public async Task exit_FermeLaFenetre_EtReconnecterLaRouvre()
+    {
+        var page = await site.OpenAsync();
+
+        await TaperAsync(page, "exit");
+
+        await Assertions.Expect(page.Locator(".cli__form")).ToBeHiddenAsync();
+        await page.Locator(".cli__log .cli__reconnect").ClickAsync();
+        await Assertions.Expect(page.Locator(".cli__form")).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task cd_LeTitreDeLOngletSuitLeDossier()
+    {
+        var page = await site.OpenAsync();
+
+        await TaperAsync(page, "cd huffman");
+
+        await Assertions.Expect(page).ToHaveTitleAsync("drangoht@drangit: ~/repos/Algorithme-de-Huffman");
+    }
+
+    [Fact]
+    public async Task more_PagineUneLongueSortie_Etq_RendLaMain()
+    {
+        var page = await site.OpenAsync();
+        await page.SetViewportSizeAsync(900, 420);
+
+        await TaperAsync(page, "man ls | more");
+
+        var pagineur = page.Locator(".cli__log .cli__pager");
+        await Assertions.Expect(pagineur).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(".cli__form")).ToBeHiddenAsync();
+
+        await page.Keyboard.PressAsync("q");
+
+        await Assertions.Expect(pagineur).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".cli__form")).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task UnMotInconnu_RepondSansToucherALAdresse()
     {
         var page = await site.OpenAsync();

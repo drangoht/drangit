@@ -664,6 +664,11 @@ h1.cli__note {
    rien apporter à qui navigue au clavier. */
 /* La dernière ligne de l'écran, à la suite de la dernière sortie : l'écran porte déjà les
    marges, le formulaire n'en ajoute pas. */
+/* Fermé par « exit » ou le temps d'un « more » : display l'emporterait sur [hidden]. */
+.cli__form[hidden] {
+    display: none;
+}
+
 .cli__form {
     display: flex;
     align-items: baseline;
@@ -905,6 +910,19 @@ h1.cli__note {
 .cli__error {
     margin: 0;
     white-space: pre-wrap;
+}
+
+/* La barre de « more » : en vidéo inverse, comme dans un vrai terminal. */
+.cli__pager {
+    display: inline-block;
+    margin: 0;
+    padding: 0 0.5ch;
+    background: var(--text);
+    color: var(--bg);
+}
+
+.cli__reconnect {
+    font-weight: 600;
 }
 
 /* --- Page de manuel (la fiche d'un dépôt, ADR-0015) ------------------------ */

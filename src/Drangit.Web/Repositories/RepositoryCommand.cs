@@ -126,7 +126,7 @@ public abstract record RepositoryCommand
             // les mêmes que sans eux.
             "repos" or "ls" or "ll" or "dir" => List(ToFilter(arguments), workingDirectory),
             "find" or "search" => new Filter(new RepositoryFilter { SearchTerm = Join(arguments) }),
-            "open" or "xdg-open" or "cat" => OpenTarget(arguments, catalogue, workingDirectory),
+            "open" or "xdg-open" or "cat" or "less" or "more" => OpenTarget(arguments, catalogue, workingDirectory),
             "cd" => ChangeDirectoryTo(Join(arguments), catalogue, workingDirectory),
             "clear" => new GoToPage(SitePage.Home),
             "man" => new MissingManual(arguments.Count > 0 ? Join(arguments) : null),
@@ -177,6 +177,10 @@ public abstract record RepositoryCommand
 
                 case "wc" when arguments is ["-l"]:
                     pipe = pipe with { CountLines = true };
+                    break;
+
+                // Un pagineur ne change pas la liste : la page défile, le script pagine.
+                case "less" or "more" when arguments is []:
                     break;
 
                 case "grep" or "sort" or "head" or "wc":

@@ -195,4 +195,19 @@ public sealed class TerminalTests
 
         Terminal.LastLoginOf([depot]).ShouldBeNull();
     }
+
+    [Theory]
+    [InlineData("man ls | less", "man ls")]
+    [InlineData("man ls|more", "man ls")]
+    [InlineData("ls | grep x | less", "ls | grep x")]
+    [InlineData("less README.md", "cat README.md")]
+    [InlineData("more readme.md", "cat readme.md")]
+    [InlineData("help", "help")]
+    [InlineData("less", "less")]
+    public void UnpagedOf_RetireLePagineur(string ligne, string attendu)
+    {
+        // Le pagineur ne change pas ce qu'on lit, seulement comment on le lit : la sortie est
+        // celle de la commande sans lui (sans script, la page défile, et c'est tout).
+        Terminal.UnpagedOf(ligne).ShouldBe(attendu);
+    }
 }

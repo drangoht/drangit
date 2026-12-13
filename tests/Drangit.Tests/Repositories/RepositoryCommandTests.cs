@@ -286,9 +286,9 @@ public sealed class RepositoryCommandTests
     [Fact]
     public void Parse_UnTubeVersUneCommandeInconnue_EstIntrouvable()
     {
-        var commande = Parse("ls | less").ShouldBeOfType<RepositoryCommand.NotFound>();
+        var commande = Parse("ls | awk").ShouldBeOfType<RepositoryCommand.NotFound>();
 
-        commande.Command.ShouldBe("less");
+        commande.Command.ShouldBe("awk");
     }
 
     [Theory]
@@ -311,5 +311,21 @@ public sealed class RepositoryCommandTests
         var commande = Parse("find \"a|b\"").ShouldBeOfType<RepositoryCommand.Filter>();
 
         commande.Value.SearchTerm.ShouldBe("a|b");
+    }
+
+    [Theory]
+    [InlineData("ls | less")]
+    [InlineData("find huffman | more")]
+    public void Parse_UnTubeVersUnPagineur_NeChangeRienALaListe(string ligne)
+    {
+        Parse(ligne).ShouldBeOfType<RepositoryCommand.Filter>().Pipe.ShouldBe(ListingPipe.None);
+    }
+
+    [Theory]
+    [InlineData("less ASM-Gameboy-FirstProg")]
+    [InlineData("more ASM-Gameboy-FirstProg")]
+    public void Parse_lessOumore_LitCommecat(string ligne)
+    {
+        Parse(ligne).ShouldBeOfType<RepositoryCommand.Open>().Slug.Value.ShouldBe("asm-gameboy-firstprog");
     }
 }

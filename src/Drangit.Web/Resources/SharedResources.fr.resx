@@ -206,7 +206,7 @@ Circuler
   cd /                 retour à l'accueil
 
 S'informer
-  whoami               à qui appartiennent ces dépôts
+  whoami  id           qui est connecté ici
   stats                dépôts, langages, étoiles
   topics               les sujets et leur fréquence
   langs                les langages et leur fréquence
@@ -217,6 +217,7 @@ Confort
   history              les commandes déjà tapées
   man &lt;commande&gt;       la page de manuel d'une commande
   &lt;commande&gt; --help    une aide plus courte
+  &lt;commande&gt; | less    une longue sortie écran par écran (Espace, q)
   ↑ ↓                  rappelle une commande
   Tab                  complète une commande, un sujet, un dépôt (deux fois : les liste)
   !!  !42  !ls         rejoue la dernière commande, la 42e, la dernière qui commence par ls
@@ -233,12 +234,6 @@ Système
   cat /etc/os-release  la distribution
 
 Il y a aussi quelques commandes qui ne servent à rien : « eggs » les liste.</value>
-  </data>
-  <data name="Prompt.WhoAmI" xml:space="preserve">
-    <value>drangoht — github.com/drangoht
-
-Ce site liste les dépôts publics du compte. Il est écrit en .NET, rendu côté
-serveur, bilingue, et déployé en conteneur. Son propre dépôt est dans la liste.</value>
   </data>
   <data name="Prompt.Cache" xml:space="preserve">
     <value>Le catalogue vient de l'API GitHub, puis d'un cache tant qu'il est valide.
@@ -287,9 +282,7 @@ HTTP 418 — I'm a teapot.</value>
   </data>
   <data name="Prompt.Exit" xml:space="preserve">
     <value>logout
-Connection to drangit closed.
-
-(l'onglet, lui, reste ouvert : à vous de le fermer.)</value>
+Connection to drangit closed.</value>
   </data>
   <data name="Prompt.Stats.Repositories" xml:space="preserve">
     <value>dépôts publics</value>
@@ -693,5 +686,14 @@ Plan:</value>
   </data>
   <data name="Pipe.Unsupported" xml:space="preserve">
     <value>bash: {0} : non pris en charge après un tube ici — essayez grep MOT, sort [-r], head -n N ou wc -l</value>
+  </data>
+  <data name="Prompt.Id" xml:space="preserve">
+    <value>uid=1000(drangoht) gid=1000(drangoht) groupes=1000(drangoht),27(sudo),100(users)</value>
+  </data>
+  <data name="Prompt.Reconnect" xml:space="preserve">
+    <value>[ Reconnecter ]</value>
+  </data>
+  <data name="Terminal.More" xml:space="preserve">
+    <value>--Plus--({0} %)</value>
   </data>
 </root>

@@ -231,9 +231,9 @@ public sealed class SiteTests : IClassFixture<SiteFactoryFixture>
     public async Task Prompt_UnTubeVersUneCommandeInconnue_EstIntrouvable()
     {
         var html = await CreateClient().GetStringAsync(
-            "/en/?c=" + Uri.EscapeDataString("ls | less"), CancellationToken.None);
+            "/en/?c=" + Uri.EscapeDataString("ls | awk"), CancellationToken.None);
 
-        html.ShouldContain("bash: less: command not found");
+        html.ShouldContain("bash: awk: command not found");
     }
 
     [Fact]
@@ -514,6 +514,61 @@ public sealed class SiteTests : IClassFixture<SiteFactoryFixture>
             "/en/?c=" + Uri.EscapeDataString("git log -1"), CancellationToken.None);
 
         OutputOf(html, "git log -1").ShouldContain("fatal: not a git repository (or any of the parent directories): .git");
+    }
+
+    [Fact]
+    public async Task Prompt_whoami_NEcritQueLeNomDeLUtilisateur()
+    {
+        var html = await CreateClient().GetStringAsync("/en/?c=whoami", CancellationToken.None);
+
+        OutputOf(html, "whoami").ShouldContain("<pre>drangoht</pre>");
+    }
+
+    [Fact]
+    public async Task Prompt_id_EcritLUtilisateurEtSesGroupes()
+    {
+        var html = await CreateClient().GetStringAsync("/en/?c=id", CancellationToken.None);
+
+        OutputOf(html, "id").ShouldContain("uid=1000(drangoht) gid=1000(drangoht) groups=1000(drangoht),27(sudo),100(users)");
+    }
+
+    [Fact]
+    public async Task Prompt_exit_FermeLaSessionEtProposeDeSeReconnecter()
+    {
+        var html = await CreateClient().GetStringAsync("/en/?c=exit", CancellationToken.None);
+
+        var sortie = OutputOf(html, "exit");
+        sortie.ShouldContain("Connection to drangit closed.");
+        sortie.ShouldContain("class=\"cli__reconnect\" href=\".\"");
+        // La session est close : plus d'invite où taper.
+        html.ShouldNotContain("class=\"cli__form\"");
+    }
+
+    [Fact]
+    public async Task Prompt_UneSortieSuivieDUnPagineur_EstLaSortieElleMeme()
+    {
+        var html = await CreateClient().GetStringAsync(
+            "/en/?c=" + Uri.EscapeDataString("man ls | less"), CancellationToken.None);
+
+        OutputOf(html, "man ls").ShouldContain("SYNOPSIS");
+        html.ShouldContain("data-message=\"more\"");
+    }
+
+    [Fact]
+    public async Task Prompt_DansUnDossier_less_LitLeFichierCommecat()
+    {
+        var html = await CreateClient().GetStringAsync(
+            "/en/?cwd=algorithme-de-huffman&c=" + Uri.EscapeDataString("less README.md"), CancellationToken.None);
+
+        OutputOf(html, "cat readme.md").ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    public async Task Accueil_DansUnDossier_LeTitreDeLOngletSuitLeDossier()
+    {
+        var html = await CreateClient().GetStringAsync("/en/?cwd=algorithme-de-huffman", CancellationToken.None);
+
+        html.ShouldContain("<title>drangoht@drangit: ~/repos/Algorithme-de-Huffman</title>");
     }
 
     /// <summary>Le bloc « .cli__screenful » : ce que la commande en cours a écrit.</summary>

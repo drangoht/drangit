@@ -206,7 +206,7 @@ Move around
   cd /                 back to the list
 
 Find out
-  whoami               who owns these repositories
+  whoami  id           who is logged in here
   stats                repositories, languages, stars
   topics               topics and how often they appear
   langs                languages and how often they appear
@@ -217,6 +217,7 @@ Comfort
   history              commands typed so far
   man &lt;command&gt;        the manual page of a command
   &lt;command&gt; --help     a shorter help
+  &lt;command&gt; | less     a long output one screen at a time (Space, q)
   ↑ ↓                  recall a command
   Tab                  complete a command, a topic, a repository (twice: list them)
   !!  !42  !ls         run again the last command, number 42, the last starting with ls
@@ -233,13 +234,6 @@ System
   cat /etc/os-release  the distribution
 
 A few commands are of no use whatsoever: "eggs" lists them.</value>
-  </data>
-  <data name="Prompt.WhoAmI" xml:space="preserve">
-    <value>drangoht — github.com/drangoht
-
-This site lists the account's public repositories. It is written in .NET,
-server-rendered, bilingual, and deployed in a container. Its own repository
-is in the list.</value>
   </data>
   <data name="Prompt.Cache" xml:space="preserve">
     <value>The catalogue comes from the GitHub API, then from a cache while it holds.
@@ -288,9 +282,7 @@ HTTP 418 — I'm a teapot.</value>
   </data>
   <data name="Prompt.Exit" xml:space="preserve">
     <value>logout
-Connection to drangit closed.
-
-(the tab, however, stays open: closing it is up to you.)</value>
+Connection to drangit closed.</value>
   </data>
   <data name="Prompt.Stats.Repositories" xml:space="preserve">
     <value>public repositories</value>
@@ -692,5 +684,14 @@ Plan:</value>
   </data>
   <data name="Pipe.Unsupported" xml:space="preserve">
     <value>bash: {0}: not supported after a pipe here — try grep WORD, sort [-r], head -n N or wc -l</value>
+  </data>
+  <data name="Prompt.Id" xml:space="preserve">
+    <value>uid=1000(drangoht) gid=1000(drangoht) groups=1000(drangoht),27(sudo),100(users)</value>
+  </data>
+  <data name="Prompt.Reconnect" xml:space="preserve">
+    <value>[ Reconnect ]</value>
+  </data>
+  <data name="Terminal.More" xml:space="preserve">
+    <value>--More--({0}%)</value>
   </data>
 </root>

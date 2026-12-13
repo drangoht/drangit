@@ -6,7 +6,9 @@
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
 
-<PageTitle>@Site.Value.Name</PageTitle>
+@* Dans un dossier, l'onglet prend le titre de la fenêtre, comme celui d'un émulateur de
+   terminal ; à l'accueil, il garde le nom du site, que les moteurs de recherche affichent. *@
+<PageTitle>@(_directory is null ? Site.Value.Name : $"{Terminal.UserHostOf(Site.Value.Name)}: {WorkingDirectory}")</PageTitle>
 @* Pas d'ImageUrl : l'accueil représente le site, pas le dépôt qui passe en vitrine.
    SeoHead pose donc l'image du site. *@
 <SeoHead CanonicalPath="/"
@@ -179,9 +181,8 @@
                         </div>
                     }
 
-                    <div data-output="whoami" hidden="@Hidden("whoami")">
-                        <pre>@T["Prompt.WhoAmI"]</pre>
-                    </div>
+                    <div data-output="whoami" hidden="@Hidden("whoami")"><pre>@Terminal.User</pre></div>
+                    <div data-output="id" hidden="@Hidden("id")"><pre>@T["Prompt.Id"]</pre></div>
 
                     <div data-output="stats" hidden="@Hidden("stats")">
                         <ul class="cli__stats">
@@ -222,6 +223,7 @@
                     <span data-message="event-not-found" hidden>@T["Terminal.EventNotFound"]</span>
                     <span data-message="reverse-search" hidden>@T["Terminal.ReverseSearch"]</span>
                     <span data-message="reverse-search-failed" hidden>@T["Terminal.ReverseSearchFailed"]</span>
+                    <span data-message="more" hidden>@T["Terminal.More"]</span>
 
                     @* Le système, tel que Debian le décrirait. Ces sorties sont en anglais dans
                        les deux langues, comme sur une Debian : seul le texte de l'aide parle
@@ -293,12 +295,19 @@
                     <div data-output="matrix" data-effect="rain" hidden="@Hidden("matrix")"><pre>@T["Prompt.Matrix"]</pre></div>
                     <div data-output="coffee" hidden="@Hidden("coffee")"><pre>@T["Prompt.Coffee"]</pre></div>
                     <div data-output="vim" hidden="@Hidden("vim")"><pre>@T["Prompt.Vim"]</pre></div>
-                    <div data-output="exit" hidden="@Hidden("exit")"><pre>@T["Prompt.Exit"]</pre></div>
+                    @* La session se ferme : plus d'invite, seulement de quoi en ouvrir une autre.
+                       Le lien recharge l'accueil, avec ou sans script. *@
+                    <div data-output="exit" hidden="@Hidden("exit")">
+                        <pre>@T["Prompt.Exit"]</pre>
+                        <p><a class="cli__reconnect" href=".">@T["Prompt.Reconnect"]</a></p>
+                    </div>
                 </div>
             </div>
             }
         </div>
 
+    @if (_output != "exit")
+    {
     <PromptForm WorkingDirectory="@WorkingDirectory">
         @* Le dossier courant repart avec chaque commande : c'est lui qui donne son sens à
            « ls » sans critère, à « cd .. » ou à « cat README.md » (ADR-0012). *@
@@ -307,6 +316,7 @@
             <input type="hidden" name="cwd" value="@here.Slug.Value" />
         }
     </PromptForm>
+    }
     </ChildContent>
 </TerminalWindow>
 
@@ -371,7 +381,7 @@
     [
         "help", "whoami", "stats", "topics", "langs", "cache",
         "uname", "hostname", "pwd", "date", "uptime", "neofetch", "cat /etc/os-release",
-        "eggs", "sudo", "matrix", "coffee", "vim", "exit", "apt", "apt moo",
+        "eggs", "sudo", "matrix", "coffee", "vim", "exit", "apt", "apt moo", "id",
         "git log -1",
     ];
 
@@ -630,7 +640,7 @@
             // Une commande dont la réponse est déjà dans la page s'affiche sur place : elle
             // ne mène nulle part, et rediriger vers une adresse inventée pour elle ferait
             // d'une commodité une page à indexer.
-            _output = OutputFor(Command);
+            _output = OutputFor(Terminal.UnpagedOf(Command));
 
             if (_output is null)
             {
