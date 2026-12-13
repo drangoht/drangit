@@ -16,19 +16,9 @@
 @* Toute la page tient dans un seul cadre : barre de titre, écran, prompt. Il n'y a plus de
    barre de critères ni de vitrine au-dessus de la liste — tout passe par le prompt
    (ADR 0010). *@
-<div class="window">
-    <div class="window__bar">
-        <span class="window__dots" aria-hidden="true"></span>
-        @* Le titre que bash pose dans la barre de l'émulateur sous Debian. *@
-        <span class="window__name">@($"{UserHost}: {WorkingDirectory}")</span>
-        <span class="window__meta">@_allRepositories.Count @T["Prompt.Stats.Repositories"]</span>
-        @* Le bandeau du site ayant disparu, la barre de titre porte le changement de langue :
-           les adresses sont par langue (ADR 0006) et il faut pouvoir passer de l'une à
-           l'autre autrement qu'en éditant l'URL. *@
-        <CultureSelector />
-    </div>
-
-    <div class="window__screen">
+<TerminalWindow WorkingDirectory="@WorkingDirectory">
+    <Meta>@_allRepositories.Count @T["Prompt.Stats.Repositories"]</Meta>
+    <ChildContent>
         @* Tout ce que le serveur a déjà écrit à l'écran, d'un seul tenant : « clear » doit
            pouvoir l'effacer comme il efface les sorties suivantes, sans quoi la commande
            laisserait la liste derrière elle. *@
@@ -75,7 +65,7 @@
                        command-not-found de Debian, la piste à suivre quand il y en a une : la
                        recherche que la ligne aurait été (ADR-0013). *@
                     <p class="cli__line" aria-hidden="true">
-                        <span class="cli__prompt">@PromptText</span> @notFound.Line
+                        <span class="cli__prompt"><PromptText WorkingDirectory="@WorkingDirectory" /></span> @notFound.Line
                     </p>
 
                     <pre class="cli__error" role="status">@string.Format(CultureInfo.InvariantCulture, T["Terminal.CommandNotFound"].Value, notFound.Command)</pre>
@@ -95,7 +85,7 @@
                     @* La réponse de man-db quand la page n'existe pas, ou qu'on n'en demande
                        aucune. *@
                     <p class="cli__line" aria-hidden="true">
-                        <span class="cli__prompt">@PromptText</span> @Command
+                        <span class="cli__prompt"><PromptText WorkingDirectory="@WorkingDirectory" /></span> @Command
                     </p>
 
                     <pre class="cli__error" role="status">@(missing.Topic is { } topic
@@ -107,7 +97,7 @@
                     @* Dans le dossier d'un dépôt, l'écran montre ce qu'il contient, comme
                        l'accueil montre la liste des dépôts (ADR-0012). *@
                     <p class="cli__line" aria-hidden="true">
-                        <span class="cli__prompt">@PromptText</span> ls -la
+                        <span class="cli__prompt"><PromptText WorkingDirectory="@WorkingDirectory" /></span> ls -la
                     </p>
 
                     <DirectoryListing Repository="directory" />
@@ -115,7 +105,7 @@
                 else
                 {
                 <p class="cli__line" aria-hidden="true">
-                    <span class="cli__prompt">@PromptText</span> ls -l @_filter.ToCommandLine()
+                    <span class="cli__prompt"><PromptText WorkingDirectory="@WorkingDirectory" /></span> ls -l @_filter.ToCommandLine()
                 </p>
 
                 <p class="results-count" role="status">
@@ -227,7 +217,7 @@
                        au visiteur dans la sienne. *@
                     <div data-output="uname" hidden="@Hidden("uname")"><pre>@KernelLine GNU/Linux</pre></div>
                     <div data-output="hostname" hidden="@Hidden("hostname")"><pre>@Host</pre></div>
-                    <div data-output="pwd" hidden="@Hidden("pwd")"><pre>@($"/home/{User}/{WorkingDirectory[2..]}")</pre></div>
+                    <div data-output="pwd" hidden="@Hidden("pwd")"><pre>@($"/home/{Terminal.User}/{WorkingDirectory[2..]}")</pre></div>
                     <div data-output="date" hidden="@Hidden("date")"><pre>@_now.ToString(T["Terminal.DateFormat"].Value, CultureInfo.CurrentCulture)</pre></div>
                     <div data-output="uptime" hidden="@Hidden("uptime")"><pre>@Terminal.UptimeOf(_since, _now)</pre></div>
                     @* Les fichiers du dossier courant, quand on est dans celui d'un dépôt. Leur nom
@@ -249,7 +239,7 @@
                         <div class="cli__neofetch">
                             <pre class="cli__neofetch-logo" aria-hidden="true">@DebianLogo</pre>
                             <div>
-                                <p><span class="cli__neofetch-key">@User</span>@@<span class="cli__neofetch-key">@Host</span></p>
+                                <p><span class="cli__neofetch-key">@Terminal.User</span>@@<span class="cli__neofetch-key">@Host</span></p>
                                 <p aria-hidden="true">@(new string('-', UserHost.Length))</p>
                                 @foreach (var (key, value) in NeofetchLines)
                                 {
@@ -291,27 +281,16 @@
             }
         </div>
 
-    @* Le prompt est un vrai formulaire GET : il fonctionne sans JavaScript, et une commande
-       y mène à la même adresse qu'un clic y aurait menée (ADR 0008). C'est désormais le seul
-       chemin vers un filtre, d'où la mention des commandes utiles dans son invite. Il est la
-       dernière ligne de l'écran, et défile avec lui : comme dans un terminal, l'invite suit
-       la dernière sortie au lieu d'attendre au pied de la fenêtre. *@
-    <form method="get" class="cli__form" role="search">
-        <label class="cli__prompt" for="c">@PromptText</label>
-        @* Pas de texte indicatif : un terminal laisse la ligne vide. Les exemples sous la
-           fenêtre et la ligne « help » du motd disent quoi taper. *@
-        <input type="text" id="c" name="c" autocomplete="off" spellcheck="false"
-               aria-label="@T["Prompt.Label"]" />
+    <PromptForm WorkingDirectory="@WorkingDirectory">
         @* Le dossier courant repart avec chaque commande : c'est lui qui donne son sens à
            « ls » sans critère, à « cd .. » ou à « cat README.md » (ADR-0012). *@
         @if (_directory is { } here)
         {
             <input type="hidden" name="cwd" value="@here.Slug.Value" />
         }
-        <button type="submit" class="visually-hidden">@T["Filter.Apply"]</button>
-    </form>
-    </div>
-</div>
+    </PromptForm>
+    </ChildContent>
+</TerminalWindow>
 
 @* Les raccourcis n'existent que si le script est là : il retire lui-même l'attribut. Les
    annoncer sans lui serait mentir. *@
@@ -345,9 +324,6 @@
  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚═╝   ╚═╝
 """;
 
-    /// <summary>Le compte dont la session est ouverte.</summary>
-    private const string User = "drangoht";
-
     /// <summary>Le dossier où l'on se trouve : celui des dépôts, ou celui d'un dépôt.</summary>
     private string WorkingDirectory => _directory is { } directory ? "~/repos/" + directory.Name : "~/repos";
 
@@ -358,16 +334,9 @@
     [SupplyParameterFromQuery(Name = "cwd")]
     private string? Cwd { get; set; }
 
-    /// <summary>Le nom de la machine, qui est celui du site en minuscules, comme un hostname.</summary>
-    private string Host => Site.Value.Name.ToLowerInvariant();
+    private string Host => Terminal.HostOf(Site.Value.Name);
 
-    private string UserHost => $"{User}@{Host}";
-
-    /// <summary>
-    /// L'invite du <c>.bashrc</c> livré par Debian — <c>\u@\h:\w\$</c> —, chaque moitié dans
-    /// sa couleur : utilisateur@hôte en vert, dossier en bleu.
-    /// </summary>
-    private RenderFragment PromptText => @<text><span class="cli__userhost">@UserHost</span>:<span class="cli__cwd">@WorkingDirectory</span>$</text>;
+    private string UserHost => Terminal.UserHostOf(Site.Value.Name);
 
     /// <summary>
     /// Commandes dont la page contient déjà la réponse, et qui n'ont donc rien à demander au

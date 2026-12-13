@@ -517,13 +517,36 @@ public sealed class SiteTests : IClassFixture<SiteFactoryFixture>
     }
 
     [Fact]
-    public async Task Fiche_DessineUneVignettePourUnDepotSansCapture()
+    public async Task Fiche_NeDessinePlusDeVignette()
     {
         var html = await CreateClient().GetStringAsync("/en/repos/asm-gameboy-firstprog", CancellationToken.None);
 
-        // Sans elle, une fiche sans capture n'aurait aucune illustration.
-        html.ShouldContain("--cover-accent:");
-        html.ShouldContain("<span class=\"cover__owner\">drangoht/</span>ASM-Gameboy-FirstProg");
+        // Un terminal n'affiche pas de dégradé derrière un titre (ADR-0015).
+        html.ShouldNotContain("--cover-accent:");
+        html.ShouldNotContain("class=\"cover");
+    }
+
+    [Fact]
+    public async Task Fiche_SAfficheCommeLaPageDeManuelDuDepot()
+    {
+        var html = await CreateClient().GetStringAsync("/en/repos/algorithme-de-huffman", CancellationToken.None);
+
+        // La commande qui l'aurait produite, puis la page, puis le prompt (ADR-0015).
+        html.ShouldContain("~/repos</span>$</span> man Algorithme-de-Huffman");
+        html.ShouldContain("ALGORITHME-DE-HUFFMAN(7)");
+        html.ShouldContain(">NAME</h2>");
+        html.ShouldContain(">SYNOPSIS</h2>");
+        html.ShouldContain(">SEE ALSO</h2>");
+        html.ShouldContain("<form method=\"get\" action=\".\" class=\"cli__form\"");
+    }
+
+    [Fact]
+    public async Task Fiche_RenvoieALaListeParLsDansVoirAussi()
+    {
+        var html = await CreateClient().GetStringAsync("/en/repos/algorithme-de-huffman", CancellationToken.None);
+
+        // Sans fil d'Ariane, le retour à la liste passe par une référence de man.
+        html.ShouldContain("<a href=\".\">ls(1)</a>");
     }
 
     [Fact]
@@ -596,6 +619,42 @@ public sealed class SiteTests : IClassFixture<SiteFactoryFixture>
 
         // Un 200 ferait indexer des pages fantômes par les moteurs de recherche.
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task FicheDepot_QuandLeSlugEstInconnu_RepondCommeManDb()
+    {
+        using var response = await CreateClient().GetAsync("/en/repos/depot-fantome", CancellationToken.None);
+
+        var html = await response.Content.ReadAsStringAsync(CancellationToken.None);
+        html.ShouldContain("$</span> man depot-fantome");
+        html.ShouldContain("No manual entry for depot-fantome");
+    }
+
+    [Fact]
+    public async Task RouteInconnue_RepondCommeUnCdVersUnDossierAbsent()
+    {
+        using var response = await CreateClient().GetAsync("/en/nimporte-quoi", CancellationToken.None);
+
+        var html = await response.Content.ReadAsStringAsync(CancellationToken.None);
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        html.ShouldContain("bash: cd: /nimporte-quoi: No such file or directory");
+        html.ShouldContain("class=\"cli__form\"");
+    }
+
+    [Fact]
+    public async Task APropos_RepondCommeFinger()
+    {
+        var html = await CreateClient().GetStringAsync("/en/about", CancellationToken.None);
+
+        // L'en-tête de finger reste en anglais, comme le motd ; le plan est traduit (ADR-0015).
+        html.ShouldContain("~</span>$</span> finger drangoht");
+        html.ShouldContain("Login: drangoht");
+        html.ShouldContain("Directory: /home/drangoht");
+        html.ShouldContain("Shell: /bin/bash");
+        html.ShouldContain("Plan:");
+        html.ShouldContain("href=\"https://github.com/drangoht\"");
+        html.ShouldContain("class=\"cli__form\"");
     }
 
     [Fact]

@@ -1,0 +1,11 @@
+@inject IOptions<SiteOptions> Site
+
+@code {
+    /// <summary>Le dossier où l'on se trouve, tel que bash l'écrit (<c>~/repos</c>).</summary>
+    [Parameter, EditorRequired]
+    public required string WorkingDirectory { get; set; }
+}
+
+@* L'invite du .bashrc livré par Debian — \u@\h:\w\$ —, chaque moitié dans sa couleur :
+   utilisateur@hôte en vert, dossier en bleu. *@
+<span class="cli__userhost">@Terminal.UserHostOf(Site.Value.Name)</span>:<span class="cli__cwd">@WorkingDirectory</span>$

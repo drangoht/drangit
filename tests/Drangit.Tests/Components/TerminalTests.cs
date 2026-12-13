@@ -24,6 +24,36 @@ public sealed class TerminalTests
     }
 
     [Fact]
+    public void ManualHeaderOf_UneAutreSection_LaPorteAuxDeuxBords()
+    {
+        // La fiche d'un dépôt est une page de la section 7, celle des sujets divers.
+        var entete = Terminal.ManualHeaderOf("drangit", 7, "Dépôts");
+
+        entete.ShouldStartWith("DRANGIT(7)");
+        entete.ShouldEndWith("DRANGIT(7)");
+        entete.ShouldContain(" Dépôts ");
+        entete.Length.ShouldBe(Terminal.ManualWidth);
+    }
+
+    [Fact]
+    public void ManualHeaderOf_UnNomTropLong_GardeDeuxEspacesAutourDuTitre()
+    {
+        var nom = new string('a', 40);
+
+        var entete = Terminal.ManualHeaderOf(nom, 7, "Dépôts");
+
+        entete.ShouldBe($"{nom.ToUpperInvariant()}(7)  Dépôts  {nom.ToUpperInvariant()}(7)");
+    }
+
+    [Fact]
+    public void ManualFooterOf_PorteLaSourceAGaucheEtLaPageADroite()
+    {
+        var pied = Terminal.ManualFooterOf("drangit", 7, "drangit");
+
+        pied.ShouldBe("drangit" + new string(' ', Terminal.ManualWidth - 17) + "DRANGIT(7)");
+    }
+
+    [Fact]
     public void ModeOf_UnDepotOrdinaire_EstUnDossier()
     {
         var depot = new RepositoryBuilder().Build();

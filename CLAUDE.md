@@ -75,23 +75,24 @@ docker compose up -d          # lit .env (voir .env.example)
 - **Refit : `AliasAs` pour renommer un paramètre, jamais `Query`.** Avec `Query`, le générateur
   émet `perPage` au lieu de `per_page` : GitHub l'ignore, la page retombe à 30, et la pagination
   s'arrête en croyant avoir vu une page incomplète — sans aucune erreur.
-- **La carte de GitHub n'est affichée nulle part** (ADR 0009). Elle réécrit en anglais le nom,
-  la description et les compteurs déjà affichés sous la vignette, elle impose son fond clair et
-  l'avatar du compte, et elle coûte une requête vers un tiers par vignette. `og:image` prend la
-  capture du fichier éditorial, ou à défaut `wwwroot/og-share.png` (`SeoHead.ShareImageUrl`).
-- **L'illustration d'un dépôt se joue sur deux couches** (`RepositoryCover.razor`) : dessous,
-  une vignette **dessinée** — la teinte vient du langage, l'inclinaison du dégradé vient du nom,
-  et le nom complet s'y écrit comme une ligne de terminal ; dessus, la capture du fichier
-  éditorial si elle existe. Un `onerror` retire l'image qui n'a pas répondu. Sans cette
-  vignette, les quarante et un dépôts sans capture laisseraient un trou dans la grille.
-- **Deux teintes, pas une** (`RepositoryVisual`) : `AccentOf` colore le fond, `InkOf` écrit —
-  le prompt et la pastille. Les couleurs de `linguist` sont faites pour un fond clair, et les
-  plus sombres (PowerShell, Lua, Ruby) disparaissent sur la vignette : sous un seuil de
-  luminance, `InkOf` les éclaircit. **Ajouter un langage à la table demande de regarder le
-  résultat**, pas seulement de lire la valeur.
-- **Pas de padding en pourcentage sur une tuile.** Il se calcule sur la largeur du *bloc
-  conteneur*, pas sur celle de l'élément : sur la fiche, 7 % valaient 78 px dans une tuile de
-  350 et n'y laissaient plus de place au titre.
+- **La carte de GitHub n'est affichée nulle part** (ADR 0009). Elle réécrit en anglais ce que
+  la page dit déjà, impose son fond clair et l'avatar du compte, et coûte une requête vers un
+  tiers. `og:image` prend la capture du fichier éditorial, ou à défaut `wwwroot/og-share.png`
+  (`SeoHead.ShareImageUrl`).
+- **Toutes les pages sont dans la fenêtre de terminal** (ADR-0015) : chacune montre la sortie
+  de la commande qui l'aurait produite — la fiche est `man <dépôt>` (section 7, en-tête et
+  pied par `Terminal.ManualHeaderOf` / `ManualFooterOf`), « À propos » est `finger`, une
+  adresse inconnue un `cd` vers un dossier absent, un dépôt inconnu un `man` sans page (rendu
+  par `NotFound.razor`, que le middleware rejoue sur le 404 de la fiche), une erreur une
+  erreur de segmentation. Une nouvelle page s'écrit dans `TerminalWindow`, avec l'écho
+  (`PromptText`) et le `PromptForm` final, qui envoie la commande à l'accueil. Pas de
+  vignette dessinée : les captures du fichier éditorial ont leur section, avec un `onerror`
+  qui retire l'image qui n'a pas répondu.
+- **La teinte d'un langage** (`RepositoryVisual.InkOf`) colore son nom dans `ls -l`. Les
+  couleurs de `linguist` sont faites pour un fond clair, et les plus sombres (PowerShell, Lua,
+  Ruby) disparaissent sur le terminal : sous un seuil de luminance, `InkOf` les éclaircit.
+  **Ajouter un langage à la table demande de regarder le résultat**, pas seulement de lire la
+  valeur.
 - **Toute chaîne affichée passe par `IStringLocalizer<SharedResources>`.** Un texte en dur
   dans un composant casse la moitié du site.
 - **Ajouter une clé de traduction, c'est l'ajouter dans les deux `.resx`.**

@@ -158,38 +158,14 @@
   <data name="Repo.Demo" xml:space="preserve">
     <value>Démo en ligne</value>
   </data>
-  <data name="Repo.ViewOnGitHub" xml:space="preserve">
-    <value>Voir sur GitHub</value>
-  </data>
-  <data name="Repo.Clone" xml:space="preserve">
-    <value>Cloner ce dépôt</value>
-  </data>
   <data name="Repo.NoDescription" xml:space="preserve">
     <value>Pas de description.</value>
-  </data>
-  <data name="Repo.Topics" xml:space="preserve">
-    <value>Sujets</value>
-  </data>
-  <data name="Repo.Screenshots" xml:space="preserve">
-    <value>Captures d'écran</value>
-  </data>
-  <data name="Repo.About" xml:space="preserve">
-    <value>À propos de ce dépôt</value>
-  </data>
-  <data name="Repo.Breadcrumb" xml:space="preserve">
-    <value>Tous les dépôts</value>
   </data>
   <data name="About.Title" xml:space="preserve">
     <value>À propos</value>
   </data>
-  <data name="About.Heading" xml:space="preserve">
-    <value>Ce qu'est ce site</value>
-  </data>
   <data name="About.Body" xml:space="preserve">
     <value>Ce site liste mes dépôts GitHub publics. La liste vient directement de l'API GitHub, rafraîchie toutes les trente minutes ; quelques descriptions, traductions et captures sont rédigées à la main et viennent s'y superposer. Rien ici n'est une copie du code : chaque dépôt renvoie vers GitHub, qui reste la source de vérité.</value>
-  </data>
-  <data name="About.Links" xml:space="preserve">
-    <value>Ailleurs</value>
   </data>
   <data name="NotFound.Title" xml:space="preserve">
     <value>Page introuvable</value>
@@ -656,5 +632,44 @@ Afficher la page de manuel PAGE.
       --help     afficher l'aide et quitter
 
 Documentation complète : man man</value>
+  </data>
+  <data name="ManPage.Title" xml:space="preserve">
+    <value>Dépôts de drangoht</value>
+  </data>
+  <data name="ManPage.Name" xml:space="preserve">
+    <value>NOM</value>
+  </data>
+  <data name="ManPage.Synopsis" xml:space="preserve">
+    <value>SYNOPSIS</value>
+  </data>
+  <data name="ManPage.Description" xml:space="preserve">
+    <value>DESCRIPTION</value>
+  </data>
+  <data name="ManPage.Topics" xml:space="preserve">
+    <value>SUJETS</value>
+  </data>
+  <data name="ManPage.Details" xml:space="preserve">
+    <value>INFORMATIONS</value>
+  </data>
+  <data name="ManPage.Screenshots" xml:space="preserve">
+    <value>CAPTURES</value>
+  </data>
+  <data name="ManPage.SeeAlso" xml:space="preserve">
+    <value>VOIR AUSSI</value>
+  </data>
+  <data name="ManPage.ListRepos" xml:space="preserve">
+    <value>la liste des dépôts</value>
+  </data>
+  <data name="NotFound.NoSuchFile" xml:space="preserve">
+    <value>bash: cd: {0} : Aucun fichier ou dossier de ce type</value>
+  </data>
+  <data name="Error.Segfault" xml:space="preserve">
+    <value>Erreur de segmentation (core dumped)</value>
+  </data>
+  <data name="About.Finger" xml:space="preserve">
+    <value>Login: {0}                         Name: {0}
+Directory: /home/{0}               Shell: /bin/bash
+No mail.
+Plan:</value>
   </data>
 </root>

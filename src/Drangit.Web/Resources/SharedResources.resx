@@ -158,38 +158,14 @@
   <data name="Repo.Demo" xml:space="preserve">
     <value>Live demo</value>
   </data>
-  <data name="Repo.ViewOnGitHub" xml:space="preserve">
-    <value>View on GitHub</value>
-  </data>
-  <data name="Repo.Clone" xml:space="preserve">
-    <value>Clone this repository</value>
-  </data>
   <data name="Repo.NoDescription" xml:space="preserve">
     <value>No description.</value>
-  </data>
-  <data name="Repo.Topics" xml:space="preserve">
-    <value>Topics</value>
-  </data>
-  <data name="Repo.Screenshots" xml:space="preserve">
-    <value>Screenshots</value>
-  </data>
-  <data name="Repo.About" xml:space="preserve">
-    <value>About this repository</value>
-  </data>
-  <data name="Repo.Breadcrumb" xml:space="preserve">
-    <value>All repositories</value>
   </data>
   <data name="About.Title" xml:space="preserve">
     <value>About</value>
   </data>
-  <data name="About.Heading" xml:space="preserve">
-    <value>What this site is</value>
-  </data>
   <data name="About.Body" xml:space="preserve">
     <value>This site lists my public GitHub repositories. The list comes straight from the GitHub API, refreshed every thirty minutes; a handful of descriptions, translations and screenshots are written by hand and merged on top. Nothing here is a mirror of the code: every repository links back to GitHub, which remains the source of truth.</value>
-  </data>
-  <data name="About.Links" xml:space="preserve">
-    <value>Elsewhere</value>
   </data>
   <data name="NotFound.Title" xml:space="preserve">
     <value>Page not found</value>
@@ -654,5 +630,44 @@ Display the manual page PAGE.
       --help     display this help and exit
 
 Full documentation: man man</value>
+  </data>
+  <data name="ManPage.Title" xml:space="preserve">
+    <value>drangoht's repositories</value>
+  </data>
+  <data name="ManPage.Name" xml:space="preserve">
+    <value>NAME</value>
+  </data>
+  <data name="ManPage.Synopsis" xml:space="preserve">
+    <value>SYNOPSIS</value>
+  </data>
+  <data name="ManPage.Description" xml:space="preserve">
+    <value>DESCRIPTION</value>
+  </data>
+  <data name="ManPage.Topics" xml:space="preserve">
+    <value>TOPICS</value>
+  </data>
+  <data name="ManPage.Details" xml:space="preserve">
+    <value>DETAILS</value>
+  </data>
+  <data name="ManPage.Screenshots" xml:space="preserve">
+    <value>SCREENSHOTS</value>
+  </data>
+  <data name="ManPage.SeeAlso" xml:space="preserve">
+    <value>SEE ALSO</value>
+  </data>
+  <data name="ManPage.ListRepos" xml:space="preserve">
+    <value>the list of repositories</value>
+  </data>
+  <data name="NotFound.NoSuchFile" xml:space="preserve">
+    <value>bash: cd: {0}: No such file or directory</value>
+  </data>
+  <data name="Error.Segfault" xml:space="preserve">
+    <value>Segmentation fault (core dumped)</value>
+  </data>
+  <data name="About.Finger" xml:space="preserve">
+    <value>Login: {0}                         Name: {0}
+Directory: /home/{0}               Shell: /bin/bash
+No mail.
+Plan:</value>
   </data>
 </root>
