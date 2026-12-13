@@ -99,7 +99,11 @@ jobs:
     name: 🛠️ Image Docker
     needs: test # ← rien ne se construit tant que la suite n'est pas verte
     # Un retour arrière ne reconstruit rien : il redéploie une image déjà publiée.
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && inputs.rollback_tag == ''
+    # Sur une pull request, l'image est construite et éprouvée sans être publiée : le
+    # Dockerfile relance la suite dans un autre environnement que le job de tests, et ne le
+    # découvrir qu'après la fusion laisse main sans déploiement (ce qui est arrivé quand les
+    # parcours Chrome y sont entrés, sans Chrome dans l'image du SDK).
+    if: inputs.rollback_tag == '' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -113,6 +117,7 @@ jobs:
       - uses: docker/setup-buildx-action@v4
 
       - name: Connexion au registre
+        if: github.event_name != 'pull_request'
         uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
@@ -134,7 +139,10 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          push: true
+          # Publiée depuis main ; sur une pull request, chargée dans le Docker du runner
+          # pour l'étape suivante, et nulle part ailleurs.
+          push: ${{ github.event_name != 'pull_request' }}
+          load: ${{ github.event_name == 'pull_request' }}
           tags: |
             ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.short_sha }}
             ${{ steps.meta.outputs.image }}:latest
@@ -150,7 +158,9 @@ jobs:
         env:
           IMAGE: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.short_sha }}
         run: |
-          docker pull "$IMAGE"
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            docker pull "$IMAGE"
+          fi
 
           # Aucun jeton n'entre dans cette étape : le site doit savoir se passer du réseau
           # comme du quota. Le compte est volontairement inexistant — GitHub répond 404,

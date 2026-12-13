@@ -21,7 +21,11 @@ COPY . .
 RUN dotnet restore src/Drangit.slnx
 
 # La suite tourne dans l'image : une image ne se construit pas sur du code rouge.
-RUN dotnet test --solution src/Drangit.slnx --configuration $BUILD_CONFIGURATION --no-restore
+# Sauf les parcours de la catégorie Browser (ADR 0014) : ils pilotent un Chrome que l'image
+# du SDK n'a pas, et l'installer ici alourdirait chaque build pour des tests que le job
+# « Build & tests » du workflow a déjà passés sur le même commit.
+RUN dotnet test --solution src/Drangit.slnx --configuration $BUILD_CONFIGURATION --no-restore \
+        -- --filter-not-trait Category=Browser
 
 RUN dotnet publish src/Drangit.Web/Drangit.Web.csproj \
         --configuration $BUILD_CONFIGURATION \
