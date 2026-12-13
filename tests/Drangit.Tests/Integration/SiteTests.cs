@@ -262,6 +262,94 @@ public sealed class SiteTests : IClassFixture<SiteFactoryFixture>
     }
 
     [Fact]
+    public async Task Prompt_cdVersUnDepot_EntreDansSonDossier()
+    {
+        using var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?c=" + Uri.EscapeDataString("cd asm-gameboy"), UriKind.Relative), CancellationToken.None);
+
+        // ADR-0012 : le dossier courant voyage dans l'adresse de l'accueil.
+        reponse.StatusCode.ShouldBe(HttpStatusCode.Found);
+        reponse.Headers.Location!.PathAndQuery.ShouldBe("/en/?cwd=asm-gameboy-firstprog");
+    }
+
+    [Fact]
+    public async Task Accueil_DansLeDossierDUnDepot_ListeSesFichiers()
+    {
+        var html = await CreateClient().GetStringAsync("/en/?cwd=algorithme-de-huffman", CancellationToken.None);
+
+        html.ShouldContain("<span class=\"cli__cwd\">~/repos/Algorithme-de-Huffman</span>$");
+        html.ShouldContain("class=\"window__name\">drangoht@drangit: ~/repos/Algorithme-de-Huffman</span>");
+        html.ShouldContain("README.md");
+        html.ShouldContain("LICENSE");
+        html.ShouldContain("-&gt; https://huffman.example/");
+        // Le formulaire renvoie le dossier courant : la commande suivante s'y lit.
+        html.ShouldContain("name=\"cwd\" value=\"algorithme-de-huffman\"");
+    }
+
+    [Fact]
+    public async Task Accueil_DansUnDossier_SesFichiersSOuvrentParUnLien()
+    {
+        var html = await CreateClient().GetStringAsync("/en/?cwd=algorithme-de-huffman", CancellationToken.None);
+
+        // Sans JavaScript, un clic sur un fichier vaut « cat » : le dossier se parcourt aussi
+        // à la souris.
+        html.ShouldContain("href=\".?cwd=algorithme-de-huffman&amp;c=cat%20README.md\"");
+    }
+
+    [Theory]
+    [InlineData("cat README.md", "Huffman coding, in the browser")]
+    [InlineData("cat LICENSE", "SPDX-License-Identifier: MIT")]
+    [InlineData("cat .git/config", "url = https://github.com/drangoht/Algorithme-de-Huffman.git")]
+    [InlineData("tree", "1 directory, 4 files")]
+    [InlineData("pwd", "/home/drangoht/repos/Algorithme-de-Huffman")]
+    public async Task Prompt_DansUnDossier_SesFichiersSeLisentSansJavaScript(string commande, string attendu)
+    {
+        var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?cwd=algorithme-de-huffman&c=" + Uri.EscapeDataString(commande), UriKind.Relative),
+            CancellationToken.None);
+
+        reponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var html = await reponse.Content.ReadAsStringAsync(CancellationToken.None);
+
+        html.ShouldNotContain("class=\"cli__outputs\" hidden");
+        html.ShouldContain(attendu);
+    }
+
+    [Fact]
+    public async Task Prompt_DansUnDossier_cdPointPoint_RevientALaListe()
+    {
+        using var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?cwd=algorithme-de-huffman&c=" + Uri.EscapeDataString("cd .."), UriKind.Relative),
+            CancellationToken.None);
+
+        reponse.StatusCode.ShouldBe(HttpStatusCode.Found);
+        reponse.Headers.Location!.PathAndQuery.ShouldBe("/en/");
+    }
+
+    [Fact]
+    public async Task Prompt_DansUnDossier_openPoint_OuvreLaFiche()
+    {
+        using var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?cwd=algorithme-de-huffman&c=" + Uri.EscapeDataString("open ."), UriKind.Relative),
+            CancellationToken.None);
+
+        reponse.StatusCode.ShouldBe(HttpStatusCode.Found);
+        reponse.Headers.Location!.PathAndQuery.ShouldBe("/en/repos/algorithme-de-huffman");
+    }
+
+    [Fact]
+    public async Task Accueil_AvecUnDossierInconnu_RevientALaListe()
+    {
+        using var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?cwd=depot-fantome", UriKind.Relative), CancellationToken.None);
+
+        // Un dossier qui n'existe pas n'a pas d'adresse à lui : on retombe sur ~/repos.
+        reponse.StatusCode.ShouldBe(HttpStatusCode.Found);
+        reponse.Headers.Location!.PathAndQuery.ShouldBe("/en/");
+    }
+
+    [Fact]
     public async Task Prompt_UneRechercheQuiCommenceCommeUneCommande_ResteUneRecherche()
     {
         using var reponse = await CreateClient().GetAsync(

@@ -220,6 +220,9 @@
 
 Circuler
   open &lt;dépôt&gt;         ouvre la fiche d'un dépôt
+  cd &lt;dépôt&gt;           entre dans le dossier d'un dépôt
+  cat README.md  tree  lit le dossier où l'on est
+  open .               ouvre la fiche du dépôt où l'on est
   cd about             va sur la page À propos
   cd /                 retour à l'accueil
 

@@ -423,6 +423,46 @@
         }
     }
 
+    /** Le dossier courant d'une page, tel que son invite l'écrit. */
+    function cwdOf(page) {
+        var cwd = page.querySelector(".cli__form .cli__cwd");
+        return cwd ? cwd.textContent : "";
+    }
+
+    /**
+     * Fait sienne la page d'un autre dossier : son invite, son titre, le champ caché qui
+     * renvoie le dossier au serveur, et ses sorties — celles d'un dossier de dépôt dépendent
+     * du dépôt (« cat README.md », « tree »), le script doit donc reprendre celles de la page
+     * qu'il est allé chercher.
+     */
+    function moveTo(page, fetchedOutputs) {
+        var fetchedPrompt = page.querySelector(".cli__form .cli__prompt");
+        var fetchedTitle = page.querySelector(".window__name");
+        var title = document.querySelector(".window__name");
+        var fetchedCwd = page.querySelector(".cli__form input[name='cwd']");
+        var cwd = form.querySelector("input[name='cwd']");
+
+        if (fetchedPrompt) {
+            prompt.replaceChildren.apply(prompt, Array.prototype.slice.call(fetchedPrompt.childNodes));
+        }
+
+        if (fetchedTitle && title) {
+            title.textContent = fetchedTitle.textContent;
+        }
+
+        if (cwd) {
+            cwd.remove();
+        }
+
+        if (fetchedCwd) {
+            form.appendChild(fetchedCwd);
+        }
+
+        if (fetchedOutputs) {
+            outputs.replaceChildren.apply(outputs, Array.prototype.slice.call(fetchedOutputs.childNodes));
+        }
+    }
+
     /**
      * Demande la commande au serveur et empile ce qu'il répond, sans quitter la page.
      *
@@ -436,7 +476,18 @@
      * échoué, auquel cas la navigation ordinaire reste le filet.
      */
     function fetchInto(line, action) {
-        var url = action + (action.indexOf("?") < 0 ? "?" : "&") + "c=" + encodeURIComponent(line);
+        // Les mêmes champs que le formulaire aurait envoyés : la ligne, et le dossier courant
+        // quand on est dans celui d'un dépôt.
+        var parameters = new URLSearchParams();
+        var cwd = form.querySelector("input[name='cwd']");
+
+        if (cwd) {
+            parameters.set("cwd", cwd.value);
+        }
+
+        parameters.set("c", line);
+
+        var url = action + (action.indexOf("?") < 0 ? "?" : "&") + parameters.toString();
 
         window.fetch(url, { headers: { "Accept": "text/html" } })
             .then(function (response) {
@@ -454,11 +505,25 @@
                 }
 
                 // La ligne de commande du fragment ferait doublon : l'écho, juste au-dessus,
-                // montre déjà ce qui a été tapé.
+                // montre déjà ce qui a été tapé. Sauf quand le dossier a changé : après un
+                // « cd », elle montre la nouvelle invite et le « ls -la » qui suit (ADR-0012).
                 var echoed = screenful.querySelector(".cli__line");
+                var moved = cwdOf(page) !== cwdOf(document);
 
-                if (echoed) {
+                if (echoed && !moved) {
                     echoed.remove();
+                }
+
+                // Les sorties du fragment sont masquées et feraient double emploi avec celles
+                // de la page, qui reprennent leur place ci-dessous.
+                var fetchedOutputs = screenful.querySelector(".cli__outputs");
+
+                if (fetchedOutputs) {
+                    fetchedOutputs.remove();
+                }
+
+                if (moved) {
+                    moveTo(page, fetchedOutputs);
                 }
 
                 screenful.classList.add("cli__output");

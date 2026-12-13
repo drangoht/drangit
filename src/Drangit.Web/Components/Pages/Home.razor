@@ -69,6 +69,18 @@
                 @* La sortie de la commande en cours : c'est ce bloc, et lui seul, que le
                    prompt rapporte et empile quand on lui demande autre chose. *@
                 <div class="cli__screenful">
+                @if (_directory is { } directory)
+                {
+                    @* Dans le dossier d'un dépôt, l'écran montre ce qu'il contient, comme
+                       l'accueil montre la liste des dépôts (ADR-0012). *@
+                    <p class="cli__line" aria-hidden="true">
+                        <span class="cli__prompt">@PromptText</span> ls -la
+                    </p>
+
+                    <DirectoryListing Repository="directory" />
+                }
+                else
+                {
                 <p class="cli__line" aria-hidden="true">
                     <span class="cli__prompt">@PromptText</span> ls -l @_filter.ToCommandLine()
                 </p>
@@ -103,6 +115,7 @@
                             <a href="@AllHref">@T["Home.ShowAll"]</a>
                         </p>
                     }
+                }
                 }
 
                 @* Les sorties que le prompt sait afficher sans recharger la page. Elles sont
@@ -165,9 +178,22 @@
                        au visiteur dans la sienne. *@
                     <div data-output="uname" hidden="@Hidden("uname")"><pre>@KernelLine GNU/Linux</pre></div>
                     <div data-output="hostname" hidden="@Hidden("hostname")"><pre>@Host</pre></div>
-                    <div data-output="pwd" hidden="@Hidden("pwd")"><pre>/home/@User/repos</pre></div>
+                    <div data-output="pwd" hidden="@Hidden("pwd")"><pre>@($"/home/{User}/{WorkingDirectory[2..]}")</pre></div>
                     <div data-output="date" hidden="@Hidden("date")"><pre>@_now.ToString(T["Terminal.DateFormat"].Value, CultureInfo.CurrentCulture)</pre></div>
                     <div data-output="uptime" hidden="@Hidden("uptime")"><pre>@Terminal.UptimeOf(_since, _now)</pre></div>
+                    @* Les fichiers du dossier courant, quand on est dans celui d'un dépôt. Leur nom
+                       de sortie est en minuscules : la ligne tapée l'est avant d'être comparée. *@
+                    @if (_directory is { } current)
+                    {
+                        <div data-output="cat readme.md" hidden="@Hidden("cat readme.md")"><pre>@RepositoryDirectory.ReadmeOf(current, CultureInfo.CurrentUICulture)</pre></div>
+                        <div data-output="cat .git/config" hidden="@Hidden("cat .git/config")"><pre>@RepositoryDirectory.GitConfigOf(current)</pre></div>
+                        <div data-output="tree" hidden="@Hidden("tree")"><pre>@RepositoryDirectory.TreeOf(current, CultureInfo.CurrentUICulture)</pre></div>
+                        @if (RepositoryDirectory.LicenseOf(current) is { } license)
+                        {
+                            <div data-output="cat license" hidden="@Hidden("cat license")"><pre>@license</pre></div>
+                        }
+                    }
+
                     <div data-output="cat /etc/os-release" hidden="@Hidden("cat /etc/os-release")"><pre>@T["Terminal.OsRelease"]</pre></div>
 
                     <div data-output="neofetch" hidden="@Hidden("neofetch")">
@@ -226,6 +252,12 @@
            fenêtre et la ligne « help » du motd disent quoi taper. *@
         <input type="text" id="c" name="c" autocomplete="off" spellcheck="false"
                aria-label="@T["Prompt.Label"]" />
+        @* Le dossier courant repart avec chaque commande : c'est lui qui donne son sens à
+           « ls » sans critère, à « cd .. » ou à « cat README.md » (ADR-0012). *@
+        @if (_directory is { } here)
+        {
+            <input type="hidden" name="cwd" value="@here.Slug.Value" />
+        }
         <button type="submit" class="visually-hidden">@T["Filter.Apply"]</button>
     </form>
 </div>
@@ -265,8 +297,15 @@
     /// <summary>Le compte dont la session est ouverte.</summary>
     private const string User = "drangoht";
 
-    /// <summary>Le dossier où l'on se trouve : celui des dépôts.</summary>
-    private const string WorkingDirectory = "~/repos";
+    /// <summary>Le dossier où l'on se trouve : celui des dépôts, ou celui d'un dépôt.</summary>
+    private string WorkingDirectory => _directory is { } directory ? "~/repos/" + directory.Name : "~/repos";
+
+    /// <summary>Le dépôt dont on est dans le dossier, s'il y en a un (ADR-0012).</summary>
+    private Repository? _directory;
+
+    /// <summary>Le dossier courant, tel que l'adresse le porte.</summary>
+    [SupplyParameterFromQuery(Name = "cwd")]
+    private string? Cwd { get; set; }
 
     /// <summary>Le nom de la machine, qui est celui du site en minuscules, comme un hostname.</summary>
     private string Host => Site.Value.Name.ToLowerInvariant();
@@ -302,7 +341,7 @@
     /// « apt » —, son premier mot ensuite, pour que « uname -a » ou « sudo rm -rf / »
     /// répondent comme sans argument. Le script client résout dans le même ordre.
     /// </summary>
-    private static string? OutputFor(string command)
+    private string? OutputFor(string command)
     {
         var words = command.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -312,9 +351,28 @@
         }
 
         var line = string.Join(' ', words);
+        var outputs = AvailableOutputs.ToList();
 
-        return KnownOutputs.FirstOrDefault(output => string.Equals(output, line, StringComparison.Ordinal))
-            ?? KnownOutputs.FirstOrDefault(output => string.Equals(output, words[0], StringComparison.Ordinal));
+        return outputs.FirstOrDefault(output => string.Equals(output, line, StringComparison.Ordinal))
+            ?? outputs.FirstOrDefault(output => string.Equals(output, words[0], StringComparison.Ordinal));
+    }
+
+    /// <summary>Les sorties de la page, plus celles des fichiers quand on est dans un dossier.</summary>
+    private IEnumerable<string> AvailableOutputs =>
+        _directory is { } directory
+            ? KnownOutputs.Concat(DirectoryOutputsOf(directory))
+            : KnownOutputs;
+
+    private static IEnumerable<string> DirectoryOutputsOf(Repository directory)
+    {
+        yield return "cat readme.md";
+        yield return "cat .git/config";
+        yield return "tree";
+
+        if (directory.License is not null)
+        {
+            yield return "cat license";
+        }
     }
 
     /// <summary>Le petit logo de Debian que neofetch dessine en rouge à gauche de sa fiche.</summary>
@@ -434,6 +492,20 @@
         _now = Clock.GetUtcNow();
         _since = _allRepositories.Min(repository => repository.CreatedAt) ?? _now;
 
+        if (Cwd is not null)
+        {
+            _directory = _allRepositories.FirstOrDefault(
+                repository => string.Equals(repository.Slug.Value, Cwd, StringComparison.OrdinalIgnoreCase));
+
+            // Un dossier qui n'existe pas — dépôt renommé, adresse retouchée — n'a pas
+            // d'adresse à lui : on retombe sur la liste plutôt que d'en inventer une.
+            if (_directory is null)
+            {
+                Navigation.NavigateTo(".");
+                return;
+            }
+        }
+
         // Une commande saisie ne reste jamais dans l'adresse : elle est traduite en la même
         // adresse qu'aurait produite un clic, puis on y redirige. Sans quoi « ?c=… » et
         // « ?topic=… » seraient deux adresses pour la même page, partagées au hasard.
@@ -446,7 +518,7 @@
 
             if (_output is null)
             {
-                Navigation.NavigateTo(PathOf(RepositoryCommand.Parse(Command, _allRepositories)));
+                Navigation.NavigateTo(PathOf(RepositoryCommand.Parse(Command, _allRepositories, _directory?.Slug)));
                 return;
             }
         }
@@ -467,6 +539,7 @@
     private static string PathOf(RepositoryCommand command) => command switch
     {
         RepositoryCommand.Open open => "repos/" + open.Slug.Value,
+        RepositoryCommand.ChangeDirectory directory => QueryHelpers.AddQueryString(".", "cwd", directory.Slug.Value),
         RepositoryCommand.GoToPage { Page: SitePage.About } => "about",
         RepositoryCommand.Filter filter => PathOf(filter.Value),
         _ => ".",

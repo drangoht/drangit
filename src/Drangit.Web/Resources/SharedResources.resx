@@ -220,6 +220,9 @@
 
 Move around
   open &lt;repository&gt;    open a repository page
+  cd &lt;repository&gt;      enter a repository's directory
+  cat README.md  tree  read the directory you are in
+  open .               open the page of the repository you are in
   cd about             go to the About page
   cd /                 back to the list
 

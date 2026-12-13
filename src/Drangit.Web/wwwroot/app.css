@@ -929,6 +929,18 @@ h1.cli__note {
     color: var(--ansi-cyan);
 }
 
+/* Un fichier ordinaire n'a pas de couleur dans LS_COLORS : il s'écrit dans celle du texte. */
+.listing__link--file .listing__name {
+    color: var(--text);
+    font-weight: 400;
+}
+
+/* La première ligne de « ls -la ». */
+.cli__total {
+    margin: 0;
+    font-size: 0.9rem;
+}
+
 .listing__link:hover .listing__name {
     text-decoration: underline;
 }
