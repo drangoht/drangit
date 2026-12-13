@@ -164,7 +164,9 @@ docker compose up -d          # lit .env (voir .env.example)
   dans `tests/…/Browser/` (`Category=Browser`), sur le Chrome installé — dont celui qui garde
   qu'une commande de filtre **n'est pas** interceptée. Un nouveau calcul va dans
   `console-core.js` avec son test Node ; un nouveau geste, dans un parcours. Sans Chrome sur
-  le poste : `--filter-not-trait Category=Browser`.
+  le poste : `--filter-not-trait Category=Browser`. Le `Dockerfile` les écarte aussi (pas de
+  Chrome dans l'image du SDK) ; le workflow construit l'image dès la pull request, pour qu'un
+  Dockerfile cassé se voie avant la fusion et non sur `main`, sans déploiement.
 
 ## Réflexes attendus
 
