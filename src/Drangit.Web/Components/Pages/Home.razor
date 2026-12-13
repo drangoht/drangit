@@ -18,7 +18,8 @@
 <div class="window">
     <div class="window__bar">
         <span class="window__dots" aria-hidden="true"></span>
-        <span class="window__name">@Site.Value.Name.ToLowerInvariant() — bash</span>
+        @* Le titre que bash pose dans la barre de l'émulateur sous Debian. *@
+        <span class="window__name">@($"{UserHost}: {WorkingDirectory}")</span>
         <span class="window__meta">@_allRepositories.Count @T["Prompt.Stats.Repositories"]</span>
         @* Le bandeau du site ayant disparu, la barre de titre porte le changement de langue :
            les adresses sont par langue (ADR 0006) et il faut pouvoir passer de l'une à
@@ -31,7 +32,13 @@
            pouvoir l'effacer comme il efface les sorties suivantes, sans quoi la commande
            laisserait la liste derrière elle. *@
         <div class="cli__initial">
+            @* L'accueil s'ouvre comme une connexion SSH à une Debian : la ligne d'uname, le
+               motd — où la bannière tient la place qu'un administrateur lui donnerait —, le
+               rappel de licence que Debian écrit toujours, puis la dernière connexion. Le
+               texte reste en anglais dans les deux langues : c'est ainsi que Debian l'écrit. *@
             <div class="cli__intro">
+            <pre class="cli__motd">@string.Format(CultureInfo.InvariantCulture, T["Motd.Kernel"].Value, Host)</pre>
+
             @* La bannière tient lieu de titre d'affichage : la peau n'a pas de fonte d'affichage,
                c'est le dessin en caractères qui en fait office. Elle est décorative pour qui
                écoute la page — le titre de niveau 1 juste en dessous porte le texte. *@
@@ -39,9 +46,16 @@
 
             @* Le titre et l'intro restent, en ligne de commentaire : une page sans <h1> n'est
                pas indexable, et le visiteur a droit à une phrase qui dit où il est. *@
-            <h1 class="cli__note">// @T["Home.Title"] — @_allRepositories.Count @T["Prompt.Stats.Repositories"], @_availableLanguages.Count @T["Prompt.Stats.Languages"]</h1>
-            <p class="cli__note">// @T["Home.Intro"]</p>
+            <h1 class="cli__note"># @T["Home.Title"] — @_allRepositories.Count @T["Prompt.Stats.Repositories"], @_availableLanguages.Count @T["Prompt.Stats.Languages"]</h1>
+            <p class="cli__note"># @T["Home.Intro"]</p>
+
+            <pre class="cli__motd">@T["Motd.Legal"]</pre>
             <p class="cli__boot">@T["Prompt.Boot"]</p>
+
+            @if (Terminal.LastLoginOf(_allRepositories) is { } lastLogin)
+            {
+                <pre class="cli__motd">@string.Format(CultureInfo.InvariantCulture, T["Motd.LastLogin"].Value, lastLogin)</pre>
+            }
             </div>
 
 
@@ -55,7 +69,7 @@
                    prompt rapporte et empile quand on lui demande autre chose. *@
                 <div class="cli__screenful">
                 <p class="cli__line" aria-hidden="true">
-                    <span class="cli__prompt">@Prompt</span> repos @_filter.ToCommandLine()
+                    <span class="cli__prompt">@PromptText</span> ls -l @_filter.ToCommandLine()
                 </p>
 
                 <p class="results-count" role="status">
@@ -72,15 +86,6 @@
                 }
                 else
                 {
-                    @* Les en-têtes de colonnes, comme les écrirait un « ls -l ». Décoratifs pour
-                       qui écoute la page : chaque ligne porte déjà ses valeurs en toutes lettres. *@
-                    <p class="listing__head" aria-hidden="true">
-                        <span>@T["Repo.Language"]</span>
-                        <span>@T["Listing.Pushed"]</span>
-                        <span>@T["Repo.Stars"]</span>
-                        <span>@T["Listing.Name"]</span>
-                    </p>
-
                     <ul class="listing">
                         @foreach (var repository in Listed)
                         {
@@ -174,9 +179,11 @@
        y mène à la même adresse qu'un clic y aurait menée (ADR 0008). C'est désormais le seul
        chemin vers un filtre, d'où la mention des commandes utiles dans son invite. *@
     <form method="get" class="cli__form" role="search">
-        <label class="cli__prompt" for="c">@Prompt</label>
+        <label class="cli__prompt" for="c">@PromptText</label>
+        @* Pas de texte indicatif : un terminal laisse la ligne vide. Les exemples sous la
+           fenêtre et la ligne « help » du motd disent quoi taper. *@
         <input type="text" id="c" name="c" autocomplete="off" spellcheck="false"
-               placeholder="@T["Prompt.Placeholder"]" aria-label="@T["Prompt.Label"]" />
+               aria-label="@T["Prompt.Label"]" />
         <button type="submit" class="visually-hidden">@T["Filter.Apply"]</button>
     </form>
 </div>
@@ -213,8 +220,22 @@
  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚═╝   ╚═╝
 """;
 
-    /// <summary>Invite de commande décorative, répétée avant chaque section.</summary>
-    private const string Prompt = "drangoht@~/repos $";
+    /// <summary>Le compte dont la session est ouverte.</summary>
+    private const string User = "drangoht";
+
+    /// <summary>Le dossier où l'on se trouve : celui des dépôts.</summary>
+    private const string WorkingDirectory = "~/repos";
+
+    /// <summary>Le nom de la machine, qui est celui du site en minuscules, comme un hostname.</summary>
+    private string Host => Site.Value.Name.ToLowerInvariant();
+
+    private string UserHost => $"{User}@{Host}";
+
+    /// <summary>
+    /// L'invite du <c>.bashrc</c> livré par Debian — <c>\u@\h:\w\$</c> —, chaque moitié dans
+    /// sa couleur : utilisateur@hôte en vert, dossier en bleu.
+    /// </summary>
+    private RenderFragment PromptText => @<text><span class="cli__userhost">@UserHost</span>:<span class="cli__cwd">@WorkingDirectory</span>$</text>;
 
     /// <summary>
     /// Commandes dont la page contient déjà la réponse, et qui n'ont donc rien à demander au

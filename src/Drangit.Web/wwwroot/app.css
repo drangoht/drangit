@@ -4,24 +4,32 @@
    coûterait plus en poids et en maintenance qu'elle ne rapporterait ici.
    --------------------------------------------------------------------------- */
 
-/* Palette « Console phosphore » (ADR 0008) : un écran à phosphore vert. L'accent n'y est pas
-   un ornement posé sur du gris, c'est la couleur du texte vif — d'où un fond presque noir et
-   des bordures qui sont du vert éteint, jamais du gris. */
+/* Palette « Tango sombre » de GNOME Terminal, celle d'une session bash sur une Debian de
+   bureau. Les couleurs vives (vert, bleu, cyan) sont celles que le terminal emploie pour le
+   gras : c'est en gras que le .bashrc de Debian écrit le prompt et que « ls » écrit les
+   dossiers. Le gris atténué n'est pas dans la palette ANSI : il sert aux commentaires et
+   aux mentions de fenêtre, et il est choisi pour rester lisible sur le fond. */
 :root {
     color-scheme: dark;
 
-    --bg: #04070a;
-    --bg-elevated: #0a1015;
-    --bg-input: #081119;
-    --border: #123526;
-    --border-strong: #1e5039;
-    --text: #d7ffe9;
-    --text-muted: #4c8a6d;
-    --accent: #3ef08c;
-    --accent-hover: #7cf5b3;
-    --accent-contrast: #04070a;
-    --success: #3ef08c;
-    --warning: #ffb454;
+    --bg: #1c1f20;
+    --bg-elevated: #242424;
+    --bg-input: #2e3436;
+    --term-bg: #2e3436;
+    --border: #3d4244;
+    --border-strong: #555753;
+    --text: #d3d7cf;
+    --text-muted: #9da19a;
+    --accent: #8ae234;
+    --accent-hover: #b4f07a;
+    --accent-contrast: #2e3436;
+    --success: #8ae234;
+    --warning: #fce94f;
+
+    /* Les couleurs ANSI vives de Tango, par leur rôle dans un shell. */
+    --ansi-green: #8ae234;
+    --ansi-blue: #729fcf;
+    --ansi-cyan: #34e2e2;
 
     /* Un terminal n'arrondit rien. Le rayon reste nommé pour ne pas avoir à le traquer
        dans chaque règle le jour où l'on en voudrait. */
@@ -30,15 +38,13 @@
     --shell: 72rem;
     --transition: 140ms ease;
 
-    /* La trame de balayage, partagée par l'écran et la ligne de commande : ils ne font
-       qu'une surface. */
-    --scanlines: repeating-linear-gradient(
-        to bottom,
-        color-mix(in srgb, #3ef08c 4%, transparent) 0 1px,
-        transparent 1px 3px
-    );
+    /* Le fond de l'écran et de la ligne de commande, qui ne font qu'une surface. Un émulateur
+       sur un écran plat n'a pas de trame de balayage : c'est un aplat. */
+    --scanlines: var(--term-bg);
 
-    --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    /* DejaVu Sans Mono est la fonte à chasse fixe par défaut de Debian. Elle n'est pas
+       téléchargée : là où elle manque, on retombe sur la plus proche que le système possède. */
+    --mono: "DejaVu Sans Mono", "Noto Sans Mono", "Liberation Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 
 *,
@@ -303,41 +309,62 @@ code {
 
 /* Toute la page tient dans ce cadre (ADR 0010). La barre de titre n'est pas un ornement :
    elle dit le nom du site et ce que la fenêtre contient, comme le ferait un émulateur. */
+/* Une fenêtre GNOME : coins arrondis en haut, ombre neutre, barre d'en-tête Adwaita sombre. */
 .window {
     margin-top: 0.5rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--bg);
+    border: 1px solid #111;
+    border-radius: 12px 12px var(--radius) var(--radius);
+    background: var(--term-bg);
     overflow: hidden;
-    /* La lueur que laisse un écran allumé dans une pièce sombre. */
-    box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--accent) 35%, transparent);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 35%), 0 18px 48px -16px rgb(0 0 0 / 60%);
 }
 
+/* Le titre au centre, en gras, comme dans une barre d'en-tête GNOME ; le bouton de
+   fermeture à droite, seul, comme GNOME le laisse par défaut. */
 .window__bar {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.5rem 0.85rem;
-    border-bottom: 1px solid var(--border);
+    padding: 0.45rem 0.6rem 0.45rem 0.85rem;
     background: var(--bg-elevated);
     color: var(--text-muted);
-    font-size: 0.78rem;
+    font-family: system-ui, "Cantarell", "Noto Sans", sans-serif;
+    font-size: 0.8rem;
 }
 
-/* Les trois pastilles, dessinées en ombres plutôt qu'en trois éléments vides : elles ne
-   disent rien, elles situent. */
+.window__name {
+    flex: 1;
+    order: 0;
+    min-width: 0;
+    overflow: hidden;
+    color: #fff;
+    font-weight: 700;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Le bouton de fermeture d'Adwaita : un rond gris et une croix. Il ne ferme rien, il situe. */
 .window__dots {
-    width: 9px;
-    height: 9px;
+    order: 3;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
     border-radius: 50%;
-    background: var(--border-strong);
-    box-shadow: 14px 0 0 var(--border-strong), 28px 0 0 var(--border-strong);
-    margin-right: 28px;
+    background: #3a3a3a;
     flex: none;
 }
 
+.window__dots::before {
+    content: "✕";
+    color: #fff;
+    font-size: 0.65rem;
+    line-height: 1;
+}
+
 .window__meta {
-    margin-left: auto;
+    order: -1;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
@@ -345,6 +372,7 @@ code {
 /* Dans la barre de titre, le sélecteur de langue se fait tout petit : c'est une mention de
    fenêtre, pas un élément de page. */
 .window__bar .culture {
+    order: 2;
     border: 0;
     padding: 0;
     gap: 0;
@@ -389,23 +417,47 @@ code {
 .cli__banner {
     margin: 0 0 1.25rem;
     overflow-x: auto;
-    color: var(--accent);
-    text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+    color: var(--ansi-green);
     font-size: clamp(5.5px, 1.5vw, 10px);
     line-height: 1.15;
+}
+
+/* Le message de connexion : uname, rappel de licence, dernière connexion. Du texte brut,
+   dans la couleur du terminal, comme sshd l'écrit. */
+.cli__motd {
+    margin: 0 0 1rem;
+    font: inherit;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: var(--text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 /* Les lignes de commande décoratives qui annoncent chaque section. Elles ne sont pas
    cliquables et ne sont pas lues : ce qu'elles disent, la section le montre juste après. */
 .cli__line {
-    margin: 2rem 0 0.75rem;
-    color: var(--text-muted);
+    margin: 1.25rem 0 0.5rem;
+    color: var(--text);
     font-size: 0.9rem;
     overflow-wrap: anywhere;
 }
 
+/* L'invite du .bashrc de Debian : utilisateur@hôte en vert gras, dossier en bleu gras, le
+   deux-points et le dollar dans la couleur du texte. */
 .cli__prompt {
-    color: var(--accent);
+    color: var(--text);
+    white-space: nowrap;
+}
+
+.cli__userhost {
+    color: var(--ansi-green);
+    font-weight: 700;
+}
+
+.cli__cwd {
+    color: var(--ansi-blue);
+    font-weight: 700;
 }
 
 /* Ce qu'un programme écrit après sa bannière : ce qu'on peut lui demander. */
@@ -442,30 +494,6 @@ code {
     border-color: var(--accent);
     color: var(--accent);
     text-decoration: none;
-}
-
-/* Les en-têtes de colonnes de la liste, calés sur la grille des lignes. */
-.listing__head {
-    display: grid;
-    grid-template-columns: 7rem 6rem 3.5rem minmax(0, 1fr);
-    gap: 1rem;
-    margin: 1.25rem 0 0.35rem;
-    padding: 0 0.4rem;
-    color: var(--text-muted);
-    font-size: 0.7rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-}
-
-/* La colonne des étoiles se lit alignée à droite dans les lignes : son en-tête suit. */
-.listing__head span:nth-child(3) {
-    text-align: right;
-}
-
-@media (max-width: 52rem) {
-    .listing__head {
-        display: none;
-    }
 }
 
 /* Le titre et l'intro, écrits comme des lignes de commentaire : ils gardent leur rôle —
@@ -531,7 +559,7 @@ h1.cli__note {
    plusieurs réponses se sont empilées. */
 .cli__echo {
     margin: 0.9rem 0 0.1rem;
-    color: var(--accent);
+    color: var(--text);
     font-size: 0.9rem;
     overflow-wrap: anywhere;
 }
@@ -624,27 +652,64 @@ h1.cli__note {
 
 .cli__form input {
     flex: 1;
+    width: 100%;
     min-width: 0;
     border: 0;
     padding: 0;
     background: none;
-    color: var(--accent);
+    color: var(--text);
     font: inherit;
-    caret-color: var(--accent);
-}
-
-.cli__form input::placeholder {
-    color: color-mix(in srgb, var(--text-muted) 70%, transparent);
+    caret-color: var(--text);
 }
 
 .cli__form input:focus {
     outline: none;
 }
 
-/* La ligne entière prend la mise en avant du focus : le champ n'ayant pas de cadre, un
-   contour sur lui seul serait invisible au milieu du texte. */
-.cli__form:focus-within {
-    background: color-mix(in srgb, var(--accent) 7%, transparent);
+/* Sans script, le champ garde le caret du navigateur et la ligne signale le focus. Avec lui,
+   le curseur en bloc fait les deux : plein quand la fenêtre a la main, creux sinon. */
+.cli__form:not(.cli__form--cursor):focus-within {
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.cli__field {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+}
+
+.cli__form--cursor input {
+    caret-color: transparent;
+}
+
+/* Le bloc de GNOME Terminal : il couvre le caractère sous lui et l'inverse. Sa position, en
+   caractères, est tenue par le script — la fonte étant à chasse fixe, 1ch vaut une colonne. */
+.cli__cursor {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 1ch;
+    height: 1.25em;
+    transform: translateY(-50%);
+    background: var(--text);
+    mix-blend-mode: difference;
+    pointer-events: none;
+    animation: cli-blink 1.2s steps(1) infinite;
+}
+
+.cli__form:not(:focus-within) .cli__cursor {
+    background: none;
+    outline: 1px solid var(--text);
+    outline-offset: -1px;
+    mix-blend-mode: normal;
+    animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cli__cursor {
+        animation: none;
+    }
 }
 
 /* Le bloc du curseur, à la fin de la sortie. Il clignote, sauf si le visiteur a demandé
@@ -738,111 +803,105 @@ h1.cli__note {
 /* Des colonnes alignées plutôt qu'un mur de tuiles : quarante-sept dépôts se parcourent,
    ils ne se contemplent pas. Les colonnes fixes en tête, la description en dernier —
    c'est elle qui varie le plus, et c'est elle qu'on tronque si la place manque. */
+/* Un « ls -l » : pas de cadre ni de séparateur, des colonnes à chasse fixe que seul
+   l'alignement sépare. Les colonnes ont la largeur de ce qu'elles contiennent en caractères ;
+   la dernière — le nom, puis la description en commentaire — prend le reste et se tronque. */
 .listing {
     list-style: none;
     margin: 0;
     padding: 0;
-    border-top: 1px solid var(--border);
 }
 
 .listing__item {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.5rem 1rem;
-    padding: 0.5rem 0.4rem;
-    border-bottom: 1px dotted color-mix(in srgb, var(--border) 85%, transparent);
+    padding: 0.05rem 0;
 }
 
 .listing__item:hover {
-    background: color-mix(in srgb, var(--accent) 7%, transparent);
+    background: color-mix(in srgb, var(--text) 7%, transparent);
 }
 
 /* Un dépôt archivé reste listé, mais ne se présente pas comme le reste : il est en
-   retrait, pas masqué. */
+   retrait, pas masqué. Ses droits sans « w » le disent aussi. */
 .listing__item--archived {
     opacity: 0.66;
 }
 
 .listing__link {
     display: grid;
-    grid-template-columns: 7rem 6rem 3.5rem minmax(11rem, auto) minmax(0, 1fr);
+    grid-template-columns: 10ch 3ch 8ch 11ch 5ch 13ch minmax(0, 1fr);
     align-items: baseline;
-    gap: 0.15rem 1rem;
-    flex: 1 1 32rem;
+    gap: 0 1ch;
     min-width: 0;
-    color: inherit;
+    color: var(--text);
     font-size: 0.9rem;
+    line-height: 1.5;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
 .listing__link:hover,
 .listing__link:focus-visible {
-    color: inherit;
+    color: var(--text);
     text-decoration: none;
 }
 
+.listing__stars,
+.listing__size {
+    text-align: right;
+}
+
 .listing__language {
-    color: var(--cover-ink, var(--text-muted));
-    white-space: nowrap;
+    color: var(--cover-ink, var(--text));
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.listing__date,
-.listing__stars {
-    color: var(--text-muted);
-    font-size: 0.85em;
+.listing__entry {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.listing__stars {
-    color: var(--warning);
-    text-align: right;
-}
-
+/* Les couleurs de LS_COLORS sous Debian : dossier en bleu gras, lien symbolique en cyan gras. */
 .listing__name {
-    color: var(--text);
-    overflow-wrap: anywhere;
+    color: var(--ansi-blue);
+    font-weight: 700;
+}
+
+.listing__link--symlink .listing__name {
+    color: var(--ansi-cyan);
 }
 
 .listing__link:hover .listing__name {
     text-decoration: underline;
 }
 
-.listing__owner {
-    color: var(--text-muted);
-}
-
 .listing__description {
     color: var(--text-muted);
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
-/* En dessous de cette largeur, cinq colonnes ne tiennent plus : la ligne se replie en deux
-   niveaux — l'identité au-dessus, les chiffres en dessous — plutôt que de se comprimer
-   jusqu'à l'illisible. */
+.listing__description::before {
+    content: "  # ";
+    white-space: pre;
+}
+
+/* En dessous de cette largeur, sept colonnes ne tiennent plus : les moins parlantes —
+   liens, propriétaire, taille — s'effacent, et le nom passe à la ligne sous les droits. */
 @media (max-width: 52rem) {
     .listing__link {
-        grid-template-columns: 6rem 5.5rem minmax(0, 1fr);
-        flex-basis: 100%;
+        grid-template-columns: 10ch minmax(0, 1fr) 13ch;
+        padding: 0.2rem 0;
     }
 
-    .listing__name {
-        grid-column: 1 / -1;
-        order: -1;
-        font-size: 1.05em;
+    .listing__stars,
+    .listing__owner,
+    .listing__size {
+        display: none;
     }
 
-    .listing__description {
+    .listing__entry {
         grid-column: 1 / -1;
         white-space: normal;
-    }
-
-    .listing__stars {
-        text-align: left;
     }
 }
 

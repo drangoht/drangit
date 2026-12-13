@@ -125,9 +125,6 @@
   <data name="Prompt.Label" xml:space="preserve">
     <value>Ligne de commande</value>
   </data>
-  <data name="Prompt.Placeholder" xml:space="preserve">
-    <value>un nom à chercher, ou --topic=unity, open &lt;dépôt&gt;, cd about</value>
-  </data>
   <data name="Repo.Stars" xml:space="preserve">
     <value>Étoiles</value>
   </data>
@@ -321,12 +318,6 @@ HTTP 418 — I'm a teapot.</value>
   <data name="Prompt.Examples" xml:space="preserve">
     <value>Exemples de commandes</value>
   </data>
-  <data name="Listing.Name" xml:space="preserve">
-    <value>dépôt</value>
-  </data>
-  <data name="Listing.Pushed" xml:space="preserve">
-    <value>poussé</value>
-  </data>
   <data name="Home.More" xml:space="preserve">
     <value>… et {0} autres</value>
   </data>
@@ -335,5 +326,25 @@ HTTP 418 — I'm a teapot.</value>
   </data>
   <data name="Home.RepoCountOf" xml:space="preserve">
     <value>{0} dépôts sur {1}</value>
+  </data>
+  <data name="Motd.Kernel" xml:space="preserve">
+    <value>Linux {0} 6.12.48+deb13-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.48-1 (2025-09-20) x86_64</value>
+  </data>
+  <data name="Motd.Legal" xml:space="preserve">
+    <value>The programs included with the Debian GNU/Linux system are free software;
+the exact distribution terms for each program are described in the
+individual files in /usr/share/doc/*/copyright.
+
+Debian GNU/Linux comes with ABSOLUTELY NO WARRANTY, to the extent
+permitted by applicable law.</value>
+  </data>
+  <data name="Motd.LastLogin" xml:space="preserve">
+    <value>Last login: {0} from github.com</value>
+  </data>
+  <data name="Listing.DateRecent" xml:space="preserve">
+    <value>d MMM HH:mm</value>
+  </data>
+  <data name="Listing.DateOld" xml:space="preserve">
+    <value>d MMM  yyyy</value>
   </data>
 </root>

@@ -1,42 +1,50 @@
 @inject IStringLocalizer<SharedResources> T
+@inject TimeProvider Clock
 
-@* Une ligne de sortie, et non une tuile : quarante-sept dépôts se lisent en colonnes
-   alignées (ADR 0008). L'ordre des colonnes reprend celui d'un « ls -l » — ce qui classe
-   d'abord, ce qui identifie ensuite. *@
+@* Une ligne de « ls -l » : droits, liens, propriétaire, groupe, taille, date, nom. Chaque
+   colonne traduit un état du dépôt (Terminal) : un lien symbolique a une démo, un dossier
+   sans « w » est archivé, le groupe est le langage, et le compteur de liens porte les
+   étoiles. La description suit le nom en commentaire de shell. Les colonnes qui ne disent
+   rien à qui écoute la page lui sont cachées : le nom, le langage et la date suffisent. *@
 <li class="listing__item @(Repository.IsArchived ? "listing__item--archived" : null)">
-    <a class="listing__link" href="repos/@Repository.Slug.Value">
-        <span class="listing__language" style="--cover-ink: @RepositoryVisual.InkOf(Repository.Language)">
-            @Repository.Language
-        </span>
+    <a class="listing__link @(Repository.HasDemo ? "listing__link--symlink" : null)" href="repos/@Repository.Slug.Value">
+        <span class="listing__mode" aria-hidden="true">@Terminal.ModeOf(Repository)</span>
+
+        <span class="listing__stars" title="@T["Repo.Stars"]" aria-hidden="true">@Repository.Stars.ToString(CultureInfo.InvariantCulture)</span>
+
+        <span class="listing__owner" aria-hidden="true">@Owner</span>
+
+        <span class="listing__language" style="--cover-ink: @RepositoryVisual.InkOf(Repository.Language)">@(Repository.Language ?? Owner)</span>
+
+        <span class="listing__size" aria-hidden="true">@Terminal.SizeOf(Repository).ToString(CultureInfo.InvariantCulture)</span>
 
         <span class="listing__date">
             @if (Repository.PushedAt is { } pushedAt)
             {
                 @* <time> et non du texte : la date affichée suit la culture du visiteur, la
                    date lisible par une machine reste ISO-8601. *@
-                <time datetime="@pushedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">
-                    @pushedAt.ToString("d", CultureInfo.CurrentCulture)
-                </time>
+                <time datetime="@pushedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@pushedAt.ToString(DateFormatOf(pushedAt), CultureInfo.CurrentCulture)</time>
             }
         </span>
 
-        <span class="listing__stars" title="@T["Repo.Stars"]">
-            @(Repository.Stars > 0 ? "★ " + Repository.Stars.ToString("N0", CultureInfo.CurrentCulture) : null)
-        </span>
-
-        <span class="listing__name">
-            <span class="listing__owner">@Owner</span>@Repository.Name
-        </span>
-
-        <span class="listing__description">
+        <span class="listing__entry">
+            <span class="listing__name">@Repository.Name</span>
+            @if (Repository.HomepageUrl is { } target)
+            {
+                <span class="listing__target"> -&gt; @target.OriginalString</span>
+            }
             @if (Description is { } description)
             {
-                @description
+                <span class="listing__description">@description</span>
             }
         </span>
     </a>
 
-    <RepositoryBadges Repository="Repository" />
+    @* Les états que les droits ne disent qu'aux habitués de « ls », dits en toutes lettres
+       à qui écoute la page. *@
+    <div class="visually-hidden">
+        <RepositoryBadges Repository="Repository" />
+    </div>
 </li>
 
 @code {
@@ -46,9 +54,15 @@
 
     private string? Description => Repository.Description.For(CultureInfo.CurrentUICulture);
 
-    /// <summary>Compte propriétaire, barre oblique comprise.</summary>
+    /// <summary>Compte propriétaire, tel qu'il figure devant la barre oblique du nom complet.</summary>
     private string Owner =>
-        Repository.FullName.LastIndexOf('/') is var separateur && separateur > 0
-            ? Repository.FullName[..(separateur + 1)]
-            : string.Empty;
+        Repository.FullName.IndexOf('/') is var separateur && separateur > 0
+            ? Repository.FullName[..separateur]
+            : Repository.FullName;
+
+    /// <summary>L'heure pour une date récente, l'année au-delà, comme GNU ls.</summary>
+    private string DateFormatOf(DateTimeOffset date) =>
+        Terminal.IsRecent(date, Clock.GetUtcNow())
+            ? T["Listing.DateRecent"].Value
+            : T["Listing.DateOld"].Value;
 }

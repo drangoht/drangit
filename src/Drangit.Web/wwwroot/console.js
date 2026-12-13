@@ -119,7 +119,20 @@
     function echo(line) {
         var element = document.createElement("p");
         element.className = "cli__echo";
-        element.textContent = (prompt ? prompt.textContent.trim() + " " : "") + line;
+
+        // L'invite est recopiée avec ses balises, pour garder ses deux couleurs : c'est ainsi
+        // qu'un terminal la laisse au-dessus de chaque sortie.
+        if (prompt) {
+            var copy = document.createElement("span");
+            copy.className = "cli__prompt";
+            prompt.childNodes.forEach(function (node) {
+                copy.appendChild(node.cloneNode(true));
+            });
+            element.appendChild(copy);
+            element.appendChild(document.createTextNode(" "));
+        }
+
+        element.appendChild(document.createTextNode(line));
         append(element);
     }
 
@@ -391,9 +404,46 @@
         window.location.reload();
     });
 
+    // Le curseur en bloc de GNOME Terminal, à la place du trait du navigateur. Le champ reste
+    // un vrai champ — sélection, copier-coller, saisie mobile — ; le bloc n'en est que
+    // l'image, posée à la colonne du caret. Sans ce script, le trait reste, et rien ne manque.
+    var field = document.createElement("span");
+    var cursor = document.createElement("span");
+
+    field.className = "cli__field";
+    cursor.className = "cli__cursor";
+    cursor.setAttribute("aria-hidden", "true");
+    input.parentNode.insertBefore(field, input);
+    field.appendChild(input);
+    field.appendChild(cursor);
+    form.classList.add("cli__form--cursor");
+
+    function placeCursor() {
+        var column = input.selectionStart === null ? input.value.length : input.selectionStart;
+
+        cursor.style.left = "calc(" + column + "ch - " + input.scrollLeft + "px)";
+
+        // Un terminal cesse de clignoter pendant qu'on tape : on relance le cycle à chaque
+        // mouvement pour que le bloc reste plein tant que les touches s'enchaînent.
+        cursor.style.animation = "none";
+        void cursor.offsetWidth;
+        cursor.style.animation = "";
+    }
+
+    ["input", "keyup", "click", "focus", "select"].forEach(function (type) {
+        input.addEventListener(type, placeCursor);
+    });
+
+    document.addEventListener("selectionchange", function () {
+        if (document.activeElement === input) {
+            placeCursor();
+        }
+    });
+
     // Le curseur est dans la ligne de commande dès l'arrivée : on ouvre un terminal pour y
     // taper. `preventScroll` évite que la page saute jusqu'au champ, qui est en bas du cadre.
     input.focus({ preventScroll: true });
+    placeCursor();
 
     input.addEventListener("keydown", function (event) {
         if (event.key === "ArrowUp" && historyIndex > 0) {

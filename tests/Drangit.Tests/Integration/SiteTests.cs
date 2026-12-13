@@ -103,7 +103,60 @@ public sealed class SiteTests : IClassFixture<SiteFactoryFixture>
         // C'est une ligne de commande décorative : elle annonce ce que la liste affiche,
         // comme la sortie d'un programme le ferait, et reflète les critères posés.
         html.ShouldContain("class=\"cli__line\"");
-        html.ShouldContain("repos --list");
+        html.ShouldContain("</span> ls -l");
+    }
+
+    [Fact]
+    public async Task Accueil_EcritLePromptDuBashrcDeDebian()
+    {
+        var html = await CreateClient().GetStringAsync("/en/", CancellationToken.None);
+
+        // Le PS1 du .bashrc livré par Debian : utilisateur@hôte, deux-points, dossier, dollar.
+        // Chaque moitié a sa couleur, d'où une balise pour chacune.
+        html.ShouldContain("<span class=\"cli__userhost\">drangoht@drangit</span>:<span class=\"cli__cwd\">~/repos</span>$");
+    }
+
+    [Fact]
+    public async Task Accueil_TitreLaFenetreCommeLeFaitBash()
+    {
+        var html = await CreateClient().GetStringAsync("/en/", CancellationToken.None);
+
+        // Le titre que bash écrit dans la barre de l'émulateur : utilisateur@hôte: dossier.
+        html.ShouldContain("class=\"window__name\">drangoht@drangit: ~/repos</span>");
+    }
+
+    [Fact]
+    public async Task Accueil_NEcritRienDansLaLigneDeSaisie()
+    {
+        var html = await CreateClient().GetStringAsync("/en/", CancellationToken.None);
+
+        // Un terminal n'a pas de texte indicatif : la ligne est vide, le curseur attend.
+        html.ShouldNotContain("placeholder=");
+    }
+
+    [Fact]
+    public async Task Accueil_SOuvreSurLeMessageDeConnexionDeDebian()
+    {
+        var html = await CreateClient().GetStringAsync("/en/", CancellationToken.None);
+
+        html.ShouldContain("class=\"cli__motd\"");
+        html.ShouldContain("Linux drangit ");
+        html.ShouldContain("Debian GNU/Linux comes with ABSOLUTELY NO WARRANTY");
+        // La dernière connexion est le dernier push : c'est la dernière fois que le compte
+        // est passé par là.
+        html.ShouldContain("Last login: Mon Jan  1 00:00:00 2024 from github.com");
+    }
+
+    [Fact]
+    public async Task Accueil_ListeLesDepotsCommeLsL()
+    {
+        var html = await CreateClient().GetStringAsync("/en/", CancellationToken.None);
+
+        // Pas d'en-têtes de colonnes : « ls -l » n'en écrit pas.
+        html.ShouldNotContain("listing__head");
+        html.ShouldContain("dr-xr-xr-x");
+        html.ShouldContain("lrwxrwxrwx");
+        html.ShouldContain("-&gt; https://huffman.example/");
     }
 
     [Fact]

@@ -54,6 +54,10 @@ builder.Services.AddSingleton(provider =>
 
 builder.Services.AddSingleton<IRepositoryCatalog, RepositoryCatalog>();
 
+// L'horloge, injectée et non lue en dur : « ls -l » écrit l'heure ou l'année d'une date
+// selon son âge, et ce choix doit pouvoir se tester.
+builder.Services.AddSingleton(TimeProvider.System);
+
 // --- Localisation -------------------------------------------------------------------------
 builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
 builder.Services.Configure<RequestLocalizationOptions>(options =>
