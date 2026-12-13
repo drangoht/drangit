@@ -83,6 +83,35 @@ public sealed class TerminalTests
     }
 
     [Fact]
+    public void UptimeOf_EcritLaLigneDUptime()
+    {
+        var depuis = new DateTimeOffset(2023, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var maintenant = new DateTimeOffset(2026, 12, 13, 10, 2, 0, TimeSpan.Zero);
+
+        // La machine tourne depuis le premier dépôt du compte.
+        Terminal.UptimeOf(depuis, maintenant)
+            .ShouldBe(" 10:02:00 up 1442 days, 10:02,  1 user,  load average: 0.08, 0.03, 0.01");
+    }
+
+    [Fact]
+    public void UptimeOf_MoinsDUnJour_NEcritPasLesJours()
+    {
+        var depuis = new DateTimeOffset(2026, 12, 13, 7, 0, 0, TimeSpan.Zero);
+
+        Terminal.UptimeOf(depuis, Maintenant)
+            .ShouldBe(" 10:00:00 up  3:00,  1 user,  load average: 0.08, 0.03, 0.01");
+    }
+
+    [Fact]
+    public void DurationOf_EcritLaDureeCommeNeofetch()
+    {
+        var depuis = new DateTimeOffset(2023, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var maintenant = new DateTimeOffset(2026, 12, 13, 10, 2, 0, TimeSpan.Zero);
+
+        Terminal.DurationOf(depuis, maintenant).ShouldBe("1442 days, 10 hours, 2 mins");
+    }
+
+    [Fact]
     public void LastLoginOf_SansAucunPush_NeDitRien()
     {
         var depot = new RepositoryBuilder().WithPushedAt(null).Build();

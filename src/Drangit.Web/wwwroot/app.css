@@ -31,6 +31,24 @@
     --ansi-blue: #729fcf;
     --ansi-cyan: #34e2e2;
 
+    /* Les seize couleurs de la palette, dans l'ordre ANSI : neofetch les montre en pied. */
+    --ansi-0: #2e3436;
+    --ansi-1: #cc0000;
+    --ansi-2: #4e9a06;
+    --ansi-3: #c4a000;
+    --ansi-4: #3465a4;
+    --ansi-5: #75507b;
+    --ansi-6: #06989a;
+    --ansi-7: #d3d7cf;
+    --ansi-8: #555753;
+    --ansi-9: #ef2929;
+    --ansi-10: #8ae234;
+    --ansi-11: #fce94f;
+    --ansi-12: #729fcf;
+    --ansi-13: #ad7fa8;
+    --ansi-14: #34e2e2;
+    --ansi-15: #eeeeec;
+
     /* Un terminal n'arrondit rien. Le rayon reste nommé pour ne pas avoir à le traquer
        dans chaque règle le jour où l'on en voudrait. */
     --radius: 2px;
@@ -555,6 +573,45 @@ h1.cli__note {
     color: var(--text-muted);
 }
 
+/* La fiche de neofetch : le logo de Debian en rouge à gauche, les clés en rouge gras, et la
+   palette du terminal en pied, deux rangées de huit. */
+.cli__neofetch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 3ch;
+    align-items: flex-start;
+    font-size: 0.9rem;
+    line-height: 1.45;
+}
+
+.cli__neofetch p {
+    margin: 0;
+    color: var(--text);
+}
+
+/* Deux classes, pour l'emporter sur « .cli__log pre » et « .cli__outputs pre », qui
+   écrivent toute sortie préformatée en gris. */
+.cli__neofetch .cli__neofetch-logo {
+    color: var(--ansi-9);
+    font-weight: 700;
+}
+
+.cli__neofetch-key {
+    color: var(--ansi-9);
+    font-weight: 700;
+}
+
+.cli__neofetch-colors {
+    display: grid;
+    grid-template-columns: repeat(8, 3ch);
+    margin-top: 0.6rem !important;
+}
+
+.cli__neofetch-colors span {
+    height: 1.2em;
+    background: var(--ansi);
+}
+
 /* La commande rappelée au-dessus de sa sortie : c'est ce qui rend la suite lisible quand
    plusieurs réponses se sont empilées. */
 .cli__echo {
@@ -828,7 +885,7 @@ h1.cli__note {
 
 .listing__link {
     display: grid;
-    grid-template-columns: 10ch 3ch 8ch 11ch 5ch 13ch minmax(0, 1fr);
+    grid-template-columns: 10ch 3ch 8ch 11ch 5ch 14ch minmax(0, 1fr);
     align-items: baseline;
     gap: 0 1ch;
     min-width: 0;
@@ -889,7 +946,7 @@ h1.cli__note {
    liens, propriétaire, taille — s'effacent, et le nom passe à la ligne sous les droits. */
 @media (max-width: 52rem) {
     .listing__link {
-        grid-template-columns: 10ch minmax(0, 1fr) 13ch;
+        grid-template-columns: 10ch minmax(0, 1fr) 14ch;
         padding: 0.2rem 0;
     }
 

@@ -238,6 +238,40 @@ public sealed class SiteTests : IClassFixture<SiteFactoryFixture>
         html.ShouldContain("algorithms");
     }
 
+    [Theory]
+    [InlineData("uname -a", "x86_64 GNU/Linux")]
+    [InlineData("cat /etc/os-release", "PRETTY_NAME=&quot;Debian GNU/Linux 13 (trixie)&quot;")]
+    [InlineData("apt install cowsay", "are you root?")]
+    [InlineData("apt moo", "Have you mooed today?")]
+    [InlineData("sudo rm -rf /", "is not in the sudoers file")]
+    [InlineData("neofetch", "Debian GNU/Linux 13 (trixie) x86_64")]
+    [InlineData("pwd", "/home/drangoht/repos")]
+    public async Task Prompt_SansJavaScript_UneCommandeSystemeEstRendueParLeServeur(string commande, string attendu)
+    {
+        var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?c=" + Uri.EscapeDataString(commande), UriKind.Relative), CancellationToken.None);
+
+        // Une commande système répond comme Debian, arguments compris, sans être prise pour
+        // une recherche : « cat /etc/os-release » n'est pas « open /etc/os-release ».
+        reponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var html = await reponse.Content.ReadAsStringAsync(CancellationToken.None);
+
+        html.ShouldNotContain("class=\"cli__outputs\" hidden");
+        html.ShouldContain(attendu);
+    }
+
+    [Fact]
+    public async Task Prompt_UneRechercheQuiCommenceCommeUneCommande_ResteUneRecherche()
+    {
+        using var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?c=" + Uri.EscapeDataString("find pwd"), UriKind.Relative), CancellationToken.None);
+
+        // Seul le premier mot désigne une commande : « pwd » plus loin dans la ligne est un
+        // terme cherché comme un autre.
+        reponse.StatusCode.ShouldBe(HttpStatusCode.Found);
+    }
+
     [Fact]
     public async Task Accueil_OffreLePromptCommeFormulaire()
     {

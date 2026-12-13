@@ -51,6 +51,36 @@ public static class Terminal
         date <= now && now - date < RecentWindow;
 
     /// <summary>
+    /// La ligne qu'écrit <c>uptime</c>, la machine tournant depuis <paramref name="since"/>.
+    /// </summary>
+    /// <remarks>
+    /// Un seul utilisateur, une charge au repos : ce sont les seules valeurs qu'aucune donnée
+    /// du site ne saurait remplir, et un serveur de pages statiques ne fait guère plus.
+    /// </remarks>
+    public static string UptimeOf(DateTimeOffset since, DateTimeOffset now)
+    {
+        var elapsed = Elapsed(since, now);
+        var days = elapsed.Days > 0 ? $"{elapsed.Days} days, " : string.Empty;
+
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $" {now:HH:mm:ss} up {days}{elapsed.Hours,2}:{elapsed.Minutes:00},  1 user,  load average: 0.08, 0.03, 0.01");
+    }
+
+    /// <summary>La même durée, écrite comme la ligne « Uptime » de neofetch.</summary>
+    public static string DurationOf(DateTimeOffset since, DateTimeOffset now)
+    {
+        var elapsed = Elapsed(since, now);
+
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{elapsed.Days} days, {elapsed.Hours} hours, {elapsed.Minutes} mins");
+    }
+
+    private static TimeSpan Elapsed(DateTimeOffset since, DateTimeOffset now) =>
+        now > since ? now - since : TimeSpan.Zero;
+
+    /// <summary>
     /// La date de la dernière connexion, au format d'asctime qu'écrit sshd : le dernier push
     /// du catalogue, ou rien si aucun dépôt n'en a.
     /// </summary>

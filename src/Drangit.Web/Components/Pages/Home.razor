@@ -4,6 +4,7 @@
 @inject IStringLocalizer<SharedResources> T
 @inject IOptions<SiteOptions> Site
 @inject NavigationManager Navigation
+@inject TimeProvider Clock
 
 <PageTitle>@Site.Value.Name</PageTitle>
 @* Pas d'ImageUrl : l'accueil représente le site, pas le dépôt qui passe en vitrine.
@@ -37,7 +38,7 @@
                rappel de licence que Debian écrit toujours, puis la dernière connexion. Le
                texte reste en anglais dans les deux langues : c'est ainsi que Debian l'écrit. *@
             <div class="cli__intro">
-            <pre class="cli__motd">@string.Format(CultureInfo.InvariantCulture, T["Motd.Kernel"].Value, Host)</pre>
+            <pre class="cli__motd">@KernelLine</pre>
 
             @* La bannière tient lieu de titre d'affichage : la peau n'a pas de fonte d'affichage,
                c'est le dessin en caractères qui en fait office. Elle est décorative pour qui
@@ -153,6 +154,42 @@
                         <pre>@T["Prompt.Cache"]</pre>
                     </div>
 
+                    @* Les messages du shell lui-même, que le script complète de la valeur du
+                       moment : il n'écrit aucun texte de son cru (ADR 0008). *@
+                    <span data-message="event-not-found" hidden>@T["Terminal.EventNotFound"]</span>
+                    <span data-message="reverse-search" hidden>@T["Terminal.ReverseSearch"]</span>
+                    <span data-message="reverse-search-failed" hidden>@T["Terminal.ReverseSearchFailed"]</span>
+
+                    @* Le système, tel que Debian le décrirait. Ces sorties sont en anglais dans
+                       les deux langues, comme sur une Debian : seul le texte de l'aide parle
+                       au visiteur dans la sienne. *@
+                    <div data-output="uname" hidden="@Hidden("uname")"><pre>@KernelLine GNU/Linux</pre></div>
+                    <div data-output="hostname" hidden="@Hidden("hostname")"><pre>@Host</pre></div>
+                    <div data-output="pwd" hidden="@Hidden("pwd")"><pre>/home/@User/repos</pre></div>
+                    <div data-output="date" hidden="@Hidden("date")"><pre>@_now.ToString(T["Terminal.DateFormat"].Value, CultureInfo.CurrentCulture)</pre></div>
+                    <div data-output="uptime" hidden="@Hidden("uptime")"><pre>@Terminal.UptimeOf(_since, _now)</pre></div>
+                    <div data-output="cat /etc/os-release" hidden="@Hidden("cat /etc/os-release")"><pre>@T["Terminal.OsRelease"]</pre></div>
+
+                    <div data-output="neofetch" hidden="@Hidden("neofetch")">
+                        <div class="cli__neofetch">
+                            <pre class="cli__neofetch-logo" aria-hidden="true">@DebianLogo</pre>
+                            <div>
+                                <p><span class="cli__neofetch-key">@User</span>@@<span class="cli__neofetch-key">@Host</span></p>
+                                <p aria-hidden="true">@(new string('-', UserHost.Length))</p>
+                                @foreach (var (key, value) in NeofetchLines)
+                                {
+                                    <p><span class="cli__neofetch-key">@key</span>: @value</p>
+                                }
+                                <p class="cli__neofetch-colors" aria-hidden="true">
+                                    @for (var color = 0; color < 16; color++)
+                                    {
+                                        <span style="--ansi: var(--ansi-@color)"></span>
+                                    }
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
                     @* Ce qui suit ne sert à rien, et c'est voulu. *@
                     <div data-output="eggs" hidden="@Hidden("eggs")">
                         <ul class="cli__eggs">
@@ -161,8 +198,13 @@
                             <li data-egg="coffee">coffee <span>@T["Prompt.Eggs.Coffee"]</span></li>
                             <li data-egg="vim">vim <span>@T["Prompt.Eggs.Vim"]</span></li>
                             <li data-egg="exit">exit <span>@T["Prompt.Eggs.Exit"]</span></li>
+                            <li data-egg="apt moo">apt moo <span>@T["Prompt.Eggs.AptMoo"]</span></li>
                         </ul>
                     </div>
+
+                    @* « apt » refuse sans être root ; « apt moo », lui, répond à tout le monde. *@
+                    <div data-output="apt" hidden="@Hidden("apt")"><pre>@T["Terminal.Apt"]</pre></div>
+                    <div data-output="apt moo" hidden="@Hidden("apt moo")"><pre>@T["Terminal.AptMoo"]</pre></div>
 
                     <div data-output="sudo" hidden="@Hidden("sudo")"><pre>@T["Prompt.Sudo"]</pre></div>
                     <div data-output="matrix" data-effect="rain" hidden="@Hidden("matrix")"><pre>@T["Prompt.Matrix"]</pre></div>
@@ -249,7 +291,64 @@
     /// qui n'en a pas. Les blocs, eux, ne sont écrits qu'une fois, dans le balisage.
     /// </remarks>
     private static readonly string[] KnownOutputs =
-        ["help", "whoami", "stats", "topics", "langs", "cache", "eggs", "sudo", "matrix", "coffee", "vim", "exit"];
+    [
+        "help", "whoami", "stats", "topics", "langs", "cache",
+        "uname", "hostname", "pwd", "date", "uptime", "neofetch", "cat /etc/os-release",
+        "eggs", "sudo", "matrix", "coffee", "vim", "exit", "apt", "apt moo",
+    ];
+
+    /// <summary>
+    /// La sortie que désigne une ligne : la ligne entière d'abord — « apt moo » n'est pas
+    /// « apt » —, son premier mot ensuite, pour que « uname -a » ou « sudo rm -rf / »
+    /// répondent comme sans argument. Le script client résout dans le même ordre.
+    /// </summary>
+    private static string? OutputFor(string command)
+    {
+        var words = command.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        if (words.Length == 0)
+        {
+            return null;
+        }
+
+        var line = string.Join(' ', words);
+
+        return KnownOutputs.FirstOrDefault(output => string.Equals(output, line, StringComparison.Ordinal))
+            ?? KnownOutputs.FirstOrDefault(output => string.Equals(output, words[0], StringComparison.Ordinal));
+    }
+
+    /// <summary>Le petit logo de Debian que neofetch dessine en rouge à gauche de sa fiche.</summary>
+    private const string DebianLogo = """
+  _____
+ /  __ \
+|  /    |
+|  \___-
+-_
+  --_
+""";
+
+    /// <summary>La ligne d'uname, que le motd et « uname -a » partagent.</summary>
+    private string KernelLine => string.Format(CultureInfo.InvariantCulture, T["Motd.Kernel"].Value, Host);
+
+    /// <summary>Les lignes « clé: valeur » de neofetch, chiffrées avec le catalogue.</summary>
+    private IEnumerable<(string Key, string Value)> NeofetchLines =>
+        string.Format(
+                CultureInfo.InvariantCulture,
+                T["Terminal.Neofetch"].Value,
+                Host,
+                Terminal.DurationOf(_since, _now),
+                _allRepositories.Count,
+                _availableLanguages.Count,
+                _allRepositories.Sum(repository => repository.Stars))
+            .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Split(": ", 2))
+            .Select(parts => (parts[0], parts.Length > 1 ? parts[1] : string.Empty));
+
+    /// <summary>L'heure de la requête, celle que « date » et « uptime » écrivent.</summary>
+    private DateTimeOffset _now;
+
+    /// <summary>Le démarrage de la machine : la création du premier dépôt du compte.</summary>
+    private DateTimeOffset _since;
 
     /// <summary>
     /// Commandes proposées sous la fenêtre, pour ne pas laisser le visiteur devant un prompt
@@ -332,6 +431,8 @@
         _availableLanguages = RepositoryFilter.AvailableLanguagesOf(_allRepositories);
         _demoCount = RepositoryFilter.CountWithDemo(_allRepositories);
         _archivedCount = RepositoryFilter.CountArchived(_allRepositories);
+        _now = Clock.GetUtcNow();
+        _since = _allRepositories.Min(repository => repository.CreatedAt) ?? _now;
 
         // Une commande saisie ne reste jamais dans l'adresse : elle est traduite en la même
         // adresse qu'aurait produite un clic, puis on y redirige. Sans quoi « ?c=… » et
@@ -341,8 +442,7 @@
             // Une commande dont la réponse est déjà dans la page s'affiche sur place : elle
             // ne mène nulle part, et rediriger vers une adresse inventée pour elle ferait
             // d'une commodité une page à indexer.
-            _output = KnownOutputs.FirstOrDefault(
-                output => string.Equals(output, Command.Trim().ToLowerInvariant(), StringComparison.Ordinal));
+            _output = OutputFor(Command);
 
             if (_output is null)
             {

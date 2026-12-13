@@ -234,7 +234,19 @@ Confort
   clear                efface l'écran (Ctrl+L)
   history              les commandes déjà tapées
   ↑ ↓                  rappelle une commande
-  Tab                  complète une commande, un sujet, un dépôt
+  Tab                  complète une commande, un sujet, un dépôt (deux fois : les liste)
+  !!  !42  !ls         rejoue la dernière commande, la 42e, la dernière qui commence par ls
+  Ctrl+C               abandonne la ligne
+  Ctrl+R               cherche dans l'historique
+  Ctrl+A  Ctrl+E       va au début, à la fin de la ligne
+  Ctrl+U  Ctrl+K       efface jusqu'au début, jusqu'à la fin de la ligne
+
+Système
+  uname -a             le noyau
+  hostname  pwd        la machine, le dossier courant
+  date  uptime         l'heure, et depuis quand la machine tourne
+  neofetch             le système en un coup d'œil
+  cat /etc/os-release  la distribution
 
 Il y a aussi quelques commandes qui ne servent à rien : « eggs » les liste.</value>
   </data>
@@ -268,11 +280,9 @@ heure — bien au-delà de ce que le cache consomme.</value>
     <value>il n'y a pas de sortie</value>
   </data>
   <data name="Prompt.Sudo" xml:space="preserve">
-    <value>suppression de /fr/repos …
-suppression de /fr/about …
-suppression de wwwroot/app.css …
-
-… non. C'est un site statique : il repousse au prochain build.</value>
+    <value>[sudo] password for drangoht:
+drangoht is not in the sudoers file.
+This incident has been reported to the administrator.</value>
   </data>
   <data name="Prompt.Matrix" xml:space="preserve">
     <value>Réveille-toi, Neo. Tu as des dépôts à maintenir.</value>
@@ -292,7 +302,10 @@ HTTP 418 — I'm a teapot.</value>
 (ou tapez « clear », c'est plus rapide)</value>
   </data>
   <data name="Prompt.Exit" xml:space="preserve">
-    <value>Cette console n'a pas de sortie. Le site, si : fermez l'onglet.</value>
+    <value>logout
+Connection to drangit closed.
+
+(l'onglet, lui, reste ouvert : à vous de le fermer.)</value>
   </data>
   <data name="Prompt.Stats.Repositories" xml:space="preserve">
     <value>dépôts publics</value>
@@ -313,7 +326,7 @@ HTTP 418 — I'm a teapot.</value>
     <value>tapez « help » pour la liste des commandes, ou cliquez un exemple sous la fenêtre.</value>
   </data>
   <data name="Prompt.Hints" xml:space="preserve">
-    <value>help liste tout · Tab complète · ↑ ↓ historique · Ctrl+L efface</value>
+    <value>help liste tout · Tab complète · ↑ ↓ historique · Ctrl+R cherche · Ctrl+C abandonne · Ctrl+L efface</value>
   </data>
   <data name="Prompt.Examples" xml:space="preserve">
     <value>Exemples de commandes</value>
@@ -346,5 +359,57 @@ permitted by applicable law.</value>
   </data>
   <data name="Listing.DateOld" xml:space="preserve">
     <value>d MMM  yyyy</value>
+  </data>
+  <data name="Terminal.DateFormat" xml:space="preserve">
+    <value>ddd d MMM yyyy HH:mm:ss 'UTC'</value>
+  </data>
+  <data name="Terminal.OsRelease" xml:space="preserve">
+    <value>PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+NAME="Debian GNU/Linux"
+VERSION_ID="13"
+VERSION="13 (trixie)"
+VERSION_CODENAME=trixie
+DEBIAN_VERSION_FULL=13.2
+ID=debian
+HOME_URL="https://www.debian.org/"
+SUPPORT_URL="https://www.debian.org/support"
+BUG_REPORT_URL="https://bugs.debian.org/"</value>
+  </data>
+  <data name="Terminal.Apt" xml:space="preserve">
+    <value>E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)
+E: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), are you root?</value>
+  </data>
+  <data name="Terminal.AptMoo" xml:space="preserve">
+    <value>                 (__)
+                 (oo)
+           /------\/
+          / |    ||
+         *  /\---/\
+            ~~   ~~
+..."Have you mooed today?"...</value>
+  </data>
+  <data name="Prompt.Eggs.AptMoo" xml:space="preserve">
+    <value>demandez au gestionnaire de paquets</value>
+  </data>
+  <data name="Terminal.Neofetch" xml:space="preserve">
+    <value>OS: Debian GNU/Linux 13 (trixie) x86_64
+Host: {0}
+Kernel: 6.12.48+deb13-amd64
+Uptime: {1}
+Packages: {2} (git)
+Shell: bash 5.2.37
+Terminal: gnome-terminal
+Font: DejaVu Sans Mono
+Languages: {3}
+Stars: {4}</value>
+  </data>
+  <data name="Terminal.EventNotFound" xml:space="preserve">
+    <value>bash: {0}: event not found</value>
+  </data>
+  <data name="Terminal.ReverseSearch" xml:space="preserve">
+    <value>(reverse-i-search)`{0}': </value>
+  </data>
+  <data name="Terminal.ReverseSearchFailed" xml:space="preserve">
+    <value>(failed reverse-i-search)`{0}': </value>
   </data>
 </root>
