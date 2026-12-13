@@ -89,3 +89,21 @@ test("les propositions gardent celles qui commencent par le mot, une fois chacun
     assert.deepEqual(shell.matching(pool, "rea"), ["README.md"]);
     assert.deepEqual(shell.matching(pool, "L"), ["LICENSE"]);
 });
+
+test("un pagineur en fin de ligne est retiré, et signalé", () => {
+    assert.deepEqual(shell.pagerOf("man ls | less"), { line: "man ls", paged: true });
+    assert.deepEqual(shell.pagerOf("help|more"), { line: "help", paged: true });
+    assert.deepEqual(shell.pagerOf("less README.md"), { line: "cat README.md", paged: true });
+    assert.deepEqual(shell.pagerOf("help"), { line: "help", paged: false });
+    assert.deepEqual(shell.pagerOf("less"), { line: "less", paged: false });
+});
+
+test("le pagineur avance d'un écran, sans dépasser la fin", () => {
+    assert.equal(shell.nextPage(10, 50, 10), 20);
+    assert.equal(shell.nextPage(45, 50, 10), 50);
+});
+
+test("le pagineur dit où l'on en est, en pour cent", () => {
+    assert.equal(shell.percentOf(20, 50), 40);
+    assert.equal(shell.percentOf(1, 3), 33);
+});

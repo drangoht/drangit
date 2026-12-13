@@ -142,6 +142,11 @@ docker compose up -d          # lit .env (voir .env.example)
   sait rien : la ligne part au serveur comme toute commande de filtre. Les étages s'appliquent
   dans un ordre canonique (grep, sort, head, wc) ; une forme non prise en charge répond
   `UnsupportedPipe`, une commande inconnue après `|` est introuvable.
+- **Un pagineur ne change pas la sortie** : `cmd | less`, `cmd | more` se lisent comme `cmd`,
+  `less FICHIER` comme `cat FICHIER` — côté serveur (`Terminal.UnpagedOf`) comme côté script
+  (`pagerOf`, qui découpe en plus la sortie en écrans). `exit` ne rend pas le formulaire : la
+  session est close, un lien relatif la rouvre. Dans un dossier, l'onglet porte le titre de
+  la fenêtre ; à l'accueil, le nom du site, pour les moteurs de recherche.
 - **`man <page>` et `<commande> --help` sont des sorties comme les autres**, générées par
   `ManualTopics` / `UsageTopics` dans `Home.razor` (texte dans les `.resx` : `Man.<page>`,
   `Usage.<commande>`, l'en-tête de `man` par `Terminal.ManualPageOf`). Documenter une nouvelle

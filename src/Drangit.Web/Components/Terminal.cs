@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Drangit.Web.Repositories;
 
 namespace Drangit.Web.Components;
@@ -11,7 +12,7 @@ namespace Drangit.Web.Components;
 /// un message de connexion. Les colonnes n'y sont pas décoratives — chacune traduit un état
 /// du dépôt dans le vocabulaire qu'un habitué lit sans légende.
 /// </remarks>
-public static class Terminal
+public static partial class Terminal
 {
     /// <summary>Taille d'un dossier sur ext4, celle que « ls -l » affiche presque toujours.</summary>
     private const int DirectorySize = 4096;
@@ -60,6 +61,37 @@ public static class Terminal
             + "\n"
             + string.Join('\n', message);
     }
+
+    /// <summary>
+    /// La ligne sans son pagineur : <c>cmd | less</c> se lit comme <c>cmd</c>, <c>less
+    /// FICHIER</c> comme <c>cat FICHIER</c>.
+    /// </summary>
+    /// <remarks>
+    /// Le pagineur change la façon de lire, pas ce qu'on lit. Le serveur rend donc la sortie
+    /// entière ; le script, s'il est là, la découpe en écrans (<c>pagerOf</c> dans
+    /// <c>console-core.js</c>, qui réduit la ligne de la même façon).
+    /// </remarks>
+    public static string UnpagedOf(string line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+
+        var piped = PipedPager().Match(line);
+
+        if (piped.Success && !string.IsNullOrWhiteSpace(piped.Groups[1].Value))
+        {
+            return piped.Groups[1].Value.Trim();
+        }
+
+        var reader = Reader().Match(line);
+
+        return reader.Success ? "cat " + reader.Groups[2].Value.Trim() : line;
+    }
+
+    [GeneratedRegex(@"^(.*?)\s*\|\s*(less|more)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PipedPager();
+
+    [GeneratedRegex(@"^\s*(less|more)\s+(\S.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Reader();
 
     /// <summary>La largeur où man aligne ses en-têtes : celle d'un terminal de 80 colonnes.</summary>
     public const int ManualWidth = 78;

@@ -196,7 +196,7 @@
         node.setAttribute("data-found", found + "/" + items.length);
     }
 
-    function show(name, node) {
+    function show(name, node, paged) {
         var copy = node.cloneNode(true);
 
         copy.removeAttribute("hidden");
@@ -211,6 +211,86 @@
         }
 
         append(copy);
+
+        if (name === "exit") {
+            // La session est close : plus d'invite, seulement le lien qui en rouvre une.
+            form.hidden = true;
+            var reconnect = copy.querySelector(".cli__reconnect");
+
+            if (reconnect) {
+                reconnect.focus();
+            }
+        } else if (paged) {
+            page(copy);
+        }
+    }
+
+    /**
+     * « cmd | less » : la sortie écran par écran. Espace avance d'un écran, Entrée d'une
+     * ligne, q rend la main. Le texte de la barre vient du serveur (data-message="more") ;
+     * sans script, la sortie s'affiche en entier et la page défile.
+     */
+    function page(node) {
+        var style = window.getComputedStyle(node.querySelector("pre") || node);
+        var lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2 || 20;
+        var total = Math.ceil(node.scrollHeight / lineHeight);
+        // Sur un écran bas, la fenêtre du terminal prend la hauteur de son contenu (app.css) :
+        // c'est alors la fenêtre du navigateur qui borne ce qu'on voit.
+        var height = Math.min(screen ? screen.clientHeight : window.innerHeight, window.innerHeight);
+        var size = Math.max(Math.floor(height / lineHeight) - 2, 3);
+
+        if (total <= size) {
+            return;
+        }
+
+        var shown = size;
+        var status = document.createElement("p");
+        status.className = "cli__pager";
+        node.style.overflow = "hidden";
+        form.hidden = true;
+
+        function render() {
+            node.style.maxHeight = (shown * lineHeight) + "px";
+            status.textContent = message("more", shell.percentOf(shown, total));
+            append(status);
+            status.scrollIntoView({ block: "nearest" });
+        }
+
+        function stop() {
+            document.removeEventListener("keydown", key, true);
+            status.remove();
+            form.hidden = false;
+            input.focus();
+        }
+
+        function key(event) {
+            if (event.key === "q" || event.key === "Q" || event.key === "Escape") {
+                event.preventDefault();
+                stop();
+                return;
+            }
+
+            if (event.key === " " || event.key === "PageDown" || event.key === "f") {
+                shown = shell.nextPage(shown, total, size);
+            } else if (event.key === "Enter" || event.key === "ArrowDown" || event.key === "j") {
+                shown = shell.nextPage(shown, total, 1);
+            } else {
+                return;
+            }
+
+            event.preventDefault();
+
+            if (shown >= total) {
+                // Arrivé au bout, more rend la main de lui-même.
+                node.style.maxHeight = "";
+                stop();
+            } else {
+                render();
+            }
+        }
+
+        render();
+        document.addEventListener("keydown", key, true);
     }
 
     /**
@@ -232,13 +312,14 @@
 
     /** Dit si la ligne se traite ici même, sans rien demander au serveur. */
     function isLocal(line) {
-        var name = nameOf(line);
+        var name = nameOf(shell.pagerOf(line).line);
         return !!name && (!!outputFor(name) || LOCAL.indexOf(name) >= 0);
     }
 
     /** Écrit la sortie d'une ligne locale ; l'écho, lui, est déjà fait. */
     function handle(line) {
-        var name = nameOf(line);
+        var paged = shell.pagerOf(line);
+        var name = nameOf(paged.line);
 
         if (name === "clear") {
             clear();
@@ -257,7 +338,7 @@
             return;
         }
 
-        show(name, node);
+        show(name, node, paged.paged);
     }
 
     /**
@@ -370,6 +451,11 @@
 
         if (fetchedTitle && title) {
             title.textContent = fetchedTitle.textContent;
+        }
+
+        // L'onglet suit le dossier, comme celui d'un émulateur de terminal.
+        if (page.title) {
+            document.title = page.title;
         }
 
         if (cwd) {

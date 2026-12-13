@@ -139,6 +139,37 @@
         return lines.join("\n");
     }
 
+    /**
+     * La ligne sans son pagineur : « cmd | less » se lit comme « cmd », « less FICHIER »
+     * comme « cat FICHIER ». Le serveur la réduit de même (Terminal.UnpagedOf) ; seul le
+     * script pagine, la page sans lui défile et c'est tout.
+     */
+    function pagerOf(line) {
+        var piped = /^(.*?)\s*\|\s*(less|more)\s*$/i.exec(line);
+
+        if (piped && piped[1].trim()) {
+            return { line: piped[1].trim(), paged: true };
+        }
+
+        var reader = /^\s*(less|more)\s+(\S.*)$/i.exec(line);
+
+        if (reader) {
+            return { line: "cat " + reader[2].trim(), paged: true };
+        }
+
+        return { line: line, paged: false };
+    }
+
+    /** Les lignes montrées après une page de plus, sans dépasser la fin. */
+    function nextPage(shown, total, page) {
+        return Math.min(shown + page, total);
+    }
+
+    /** Où en est le pagineur, comme « --More--(40%) ». */
+    function percentOf(shown, total) {
+        return Math.floor(shown * 100 / total);
+    }
+
     var shell = {
         expand: expand,
         nameOf: nameOf,
@@ -146,6 +177,9 @@
         matching: matching,
         commonPrefix: commonPrefix,
         columns: columns,
+        pagerOf: pagerOf,
+        nextPage: nextPage,
+        percentOf: percentOf,
     };
 
     // Dans le navigateur, un global que console.js lit ; sous Node, un module que les tests
