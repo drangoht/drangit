@@ -14,7 +14,11 @@
     var form = document.querySelector(".cli__form");
     var outputs = document.querySelector(".cli__outputs");
 
-    if (!form || !outputs) {
+    // Les calculs vivent dans console-core.js, chargé juste avant (ADR-0014) : sans eux, le
+    // formulaire reste ce qu'il est sans script.
+    var shell = window.DrangitShell;
+
+    if (!form || !outputs || !shell) {
         return;
     }
 
@@ -100,24 +104,8 @@
         return outputs.querySelector("[data-output='" + (window.CSS && CSS.escape ? CSS.escape(name) : name) + "']");
     }
 
-    /**
-     * La sortie que désigne une ligne : la ligne entière d'abord — « apt moo » n'est pas
-     * « apt » —, son premier mot ensuite, pour que « uname -a » réponde comme « uname ».
-     * Le serveur résout dans le même ordre (Home.razor, OutputFor).
-     */
     function nameOf(line) {
-        var normalized = line.trim().toLowerCase().split(/\s+/).join(" ");
-
-        if (!normalized) {
-            return "";
-        }
-
-        if (ALIASES[normalized] || outputFor(normalized)) {
-            return ALIASES[normalized] || normalized;
-        }
-
-        var first = normalized.split(" ")[0];
-        return ALIASES[first] || first;
+        return shell.nameOf(line, function (name) { return !!outputFor(name); }, ALIASES);
     }
 
     /**
@@ -277,51 +265,19 @@
      * développée, ou null quand l'évènement n'existe pas.
      */
     function expand(line) {
-        if (line.charAt(0) !== "!" || line.length < 2) {
-            return line;
-        }
-
-        var designator = line.slice(1).split(/\s/)[0];
-        var rest = line.slice(1 + designator.length);
-        var found;
-
-        if (designator === "!") {
-            found = history[history.length - 1];
-        } else if (/^-?\d+$/.test(designator)) {
-            var number = parseInt(designator, 10);
-            found = number > 0 ? history[number - 1] : history[history.length + number];
-        } else {
-            for (var index = history.length - 1; index >= 0 && found === undefined; index--) {
-                if (history[index].indexOf(designator) === 0) {
-                    found = history[index];
-                }
-            }
-        }
-
-        return found === undefined ? null : found + rest;
+        return shell.expand(line, history);
     }
 
     /** Vocabulaire de la complétion, lu dans la page : rien n'est répété ici. */
     function candidates(word, before) {
         var pool = before ? [] : LOCAL.slice();
 
-        // Les sorties se complètent mot à mot, comme bash complète une commande puis son
-        // argument : après « man », « man ls » propose « ls », pas la ligne entière. Elles
-        // passent après les noms lus à l'écran, qui gardent leur casse — « README.md » plutôt
-        // que le nom de sortie, en minuscules, de « cat readme.md ».
-        var lead = before ? before.toLowerCase().split(/\s+/) : [];
-        var outputWords = [];
-
-        outputs.querySelectorAll("[data-output]").forEach(function (node) {
-            var words = node.getAttribute("data-output").split(" ");
-            var follows = words.length > lead.length && lead.every(function (leading, index) {
-                return words[index] === leading;
-            });
-
-            if (follows) {
-                outputWords.push(words[lead.length]);
-            }
+        // Les sorties passent après les noms lus à l'écran, qui gardent leur casse :
+        // « README.md » plutôt que le nom de sortie, en minuscules, de « cat readme.md ».
+        var names = Array.prototype.map.call(outputs.querySelectorAll("[data-output]"), function (node) {
+            return node.getAttribute("data-output");
         });
+        var outputWords = shell.nextWords(names, before);
 
         // Les sujets et les langages se lisent dans les sorties de « topics » et de « langs » :
         // ce sont les seuls endroits de la page qui les énumèrent (ADR 0010).
@@ -346,59 +302,7 @@
             pool = pool.concat(outputWords);
         }
 
-        // Dédupliqué, sans tenir compte de la casse : l'écran empile les sorties (ADR 0011),
-        // donc un même dépôt y figure autant de fois qu'il a été listé, et un fichier y côtoie
-        // son nom de sortie. Sans cela, « cd dran » proposerait deux fois les mêmes noms.
-        var prefix = word.toLowerCase();
-        var seen = Object.create(null);
-
-        return pool.filter(function (candidate) {
-            var key = candidate.toLowerCase();
-
-            if (key.indexOf(prefix) !== 0 || seen[key]) {
-                return false;
-            }
-
-            seen[key] = true;
-            return true;
-        });
-    }
-
-    /** Le plus long début commun à toutes les propositions, sans tenir compte de la casse. */
-    function commonPrefix(words) {
-        var prefix = words[0];
-
-        words.forEach(function (word) {
-            while (word.toLowerCase().indexOf(prefix.toLowerCase()) !== 0) {
-                prefix = prefix.slice(0, -1);
-            }
-        });
-
-        return prefix;
-    }
-
-    /** Les propositions en colonnes, lues de haut en bas, comme bash les écrit sur 80 colonnes. */
-    function columns(words) {
-        var width = Math.max.apply(null, words.map(function (word) { return word.length; })) + 2;
-        var perLine = Math.max(1, Math.floor(80 / width));
-        var rows = Math.ceil(words.length / perLine);
-        var lines = [];
-
-        for (var row = 0; row < rows; row++) {
-            var line = "";
-
-            for (var column = 0; column < perLine; column++) {
-                var word = words[column * rows + row];
-
-                if (word !== undefined) {
-                    line += word.padEnd(width);
-                }
-            }
-
-            lines.push(line.trimEnd());
-        }
-
-        return lines.join("\n");
+        return shell.matching(pool, word);
     }
 
     var tabPressedLast = false;
@@ -430,14 +334,14 @@
             return;
         }
 
-        var prefix = commonPrefix(matches);
+        var prefix = shell.commonPrefix(matches);
 
         if (prefix.length > word.length) {
             parts[parts.length - 1] = prefix;
             input.value = parts.join(" ");
         } else if (again) {
             echo(input.value);
-            write(columns(matches), "cli__hint");
+            write(shell.columns(matches), "cli__hint");
         }
     }
 

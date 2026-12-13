@@ -22,6 +22,9 @@ dotnet format src/Drangit.slnx --verify-no-changes               # avant tout co
 # Boucle rapide : tout sauf les tests d'intégration
 dotnet test --solution src/Drangit.slnx -- --filter-not-trait "Category=Integration"
 
+# Calculs du script du prompt (ADR 0014) ; ses parcours Chrome sont dans dotnet test
+node --test tests/console/console-core.test.js
+
 # Exécution locale — aucun secret n'est requis (ADR 0003) : sans jeton, l'API GitHub
 # anonyme accorde 60 requêtes par heure, très au-delà de ce que le cache consomme.
 cd src/Drangit.Web
@@ -142,9 +145,13 @@ docker compose up -d          # lit .env (voir .env.example)
   (`RepositoryDirectory`) — aucune requête GitHub de plus. Ses sorties (`cat readme.md`,
   `tree`…) dépendent du dépôt : après un `cd` chargé par le script, `moveTo` reprend l'invite,
   le titre, le champ caché et les sorties de la page rapportée.
-- **`console.js` n'est couvert par aucun test** (ADR 0008) : toute retouche se vérifie dans le
-  navigateur — `help`, `stats`, `eggs`, la complétion `Tab`, l'historique, et surtout qu'une
-  commande de filtre **n'est pas** interceptée.
+- **Le script du prompt est sous tests** (ADR 0014). Les calculs (`!!`, complétion, colonnes,
+  résolution d'une sortie) vivent dans `wwwroot/console-core.js`, sans DOM, testés par
+  `node --test tests/console/console-core.test.js`. Les gestes sont des parcours Playwright
+  dans `tests/…/Browser/` (`Category=Browser`), sur le Chrome installé — dont celui qui garde
+  qu'une commande de filtre **n'est pas** interceptée. Un nouveau calcul va dans
+  `console-core.js` avec son test Node ; un nouveau geste, dans un parcours. Sans Chrome sur
+  le poste : `--filter-not-trait Category=Browser`.
 
 ## Réflexes attendus
 

@@ -66,6 +66,13 @@ jobs:
       - name: Format
         run: dotnet format src/Drangit.slnx --verify-no-changes --no-restore
 
+      # Les calculs du prompt, sans navigateur (ADR 0014). Node est déjà sur la machine, et
+      # le fichier est nommé : le lanceur de Node ne prend un motif qu'à partir de la v21.
+      - name: Tests du script
+        run: node --test tests/console/console-core.test.js
+
+      # Les parcours de la catégorie Browser pilotent le Chrome de la machine (ADR 0014) :
+      # rien à installer, l'image Ubuntu de GitHub le fournit.
       # Les tests tournent sur Microsoft.Testing.Platform (déclaré dans global.json).
       # VSTest n'est plus dans la boucle : les options de rapport passent après `--`.
       - name: Tests

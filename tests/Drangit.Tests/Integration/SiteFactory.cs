@@ -45,11 +45,27 @@ internal sealed class SiteFactory : WebApplicationFactory<Program>
         .Archived()
         .Build();
 
+    /// <summary>
+    /// Sert les fichiers statiques depuis la sortie de build, pour un vrai navigateur.
+    /// </summary>
+    /// <remarks>
+    /// En Production, les fichiers statiques sont lus dans le manifeste de publication ; depuis
+    /// une sortie de build, leurs variantes compressées n'existent que dans obj/, et seul le
+    /// manifeste de développement sait les y trouver. Sans lui, un navigateur recevrait un
+    /// console.js vide et un blazor.web.js en erreur. Les tests HTTP n'en ont pas besoin.
+    /// </remarks>
+    public bool ServesStaticFiles { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.UseEnvironment(Environments.Production);
+
+        if (ServesStaticFiles)
+        {
+            builder.UseStaticWebAssets();
+        }
 
         builder.ConfigureAppConfiguration(configuration =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
