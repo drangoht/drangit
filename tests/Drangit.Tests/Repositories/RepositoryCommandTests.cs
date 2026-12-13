@@ -148,6 +148,17 @@ public sealed class RepositoryCommandTests
     }
 
     [Theory]
+    [InlineData("cd emacs", "emacs")]
+    [InlineData("cd huffman", "huffman")]
+    [InlineData("cd ../emacs", "../emacs")]
+    public void Parse_cd_VersUnNomQuiNeDesigneAucunDepot_EchoueCommeBash(string ligne, string cible)
+    {
+        // ADR-0016 : inconnu ou ambigu, le nom ne désigne aucun dossier ; bash le dit, et la
+        // page propose la recherche, comme pour une commande introuvable.
+        Parse(ligne).ShouldBeOfType<RepositoryCommand.NoSuchDirectory>().Target.ShouldBe(cible);
+    }
+
+    [Theory]
     [InlineData("xdg-open asm")]
     [InlineData("open asm")]
     public void Parse_open_HorsDUnDossier_OuvreLaFiche(string ligne)

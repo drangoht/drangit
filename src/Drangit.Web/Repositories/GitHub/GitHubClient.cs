@@ -99,12 +99,6 @@ internal sealed partial class GitHubClient : IGitHubClient
         }
         catch (ApiException exception)
         {
-            if (RateLimitOf(exception) is { } rateLimit)
-            {
-                LogRateLimited(_logger, rateLimit.ResetsAt?.ToString("u", CultureInfo.InvariantCulture) ?? "inconnue");
-                throw rateLimit;
-            }
-
             if (exception.StatusCode == HttpStatusCode.NotFound)
             {
                 // Le compte n'existe pas — une faute de frappe dans la configuration, pas une
@@ -113,12 +107,61 @@ internal sealed partial class GitHubClient : IGitHubClient
                 LogAccountNotFound(_logger, _options.Login);
             }
 
-            // Refit signale les codes HTTP d'erreur par son propre type, qui ne dérive pas de
-            // HttpRequestException. Le laisser remonter ferait sortir le SDK de ce dossier et
-            // priverait le catalogue de son repli sur instantané, qui guette ce type-là.
-            throw new HttpRequestException(exception.Message, exception, exception.StatusCode);
+            throw Translated(exception);
         }
     }
+
+    /// <inheritdoc />
+    public async Task<Commit?> GetLatestCommitAsync(string repositoryName, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(repositoryName);
+
+        IReadOnlyList<GitHubCommitDto> commits;
+
+        try
+        {
+            commits = await _api
+                .GetCommitsAsync(_options.Login, repositoryName, 1, AuthorizationHeader(), cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.Conflict)
+        {
+            // GitHub répond 409 sur un dépôt sans aucun commit : il n'y a rien à montrer, et
+            // ce n'est pas une panne.
+            return null;
+        }
+        catch (ApiException exception)
+        {
+            throw Translated(exception);
+        }
+
+        return commits.Count > 0 ? ToCommit(commits[0]) : null;
+    }
+
+    /// <summary>
+    /// Traduit une erreur de Refit en une exception que le reste du site sait traiter.
+    /// </summary>
+    /// <remarks>
+    /// Refit signale les codes HTTP d'erreur par son propre type, qui ne dérive pas de
+    /// HttpRequestException. Le laisser remonter ferait sortir le SDK de ce dossier et
+    /// priverait le catalogue de son repli sur instantané, qui guette ce type-là.
+    /// </remarks>
+    private Exception Translated(ApiException exception)
+    {
+        if (RateLimitOf(exception) is { } rateLimit)
+        {
+            LogRateLimited(_logger, rateLimit.ResetsAt?.ToString("u", CultureInfo.InvariantCulture) ?? "inconnue");
+            return rateLimit;
+        }
+
+        return new HttpRequestException(exception.Message, exception, exception.StatusCode);
+    }
+
+    /// <summary>Un commit exploitable : sans empreinte ni date, il n'y a rien à écrire.</summary>
+    private static Commit? ToCommit(GitHubCommitDto dto) =>
+        dto is { Sha: { Length: > 0 } sha, Commit: { Author.Date: { } date } details }
+            ? new Commit(sha, details.Author.Name ?? string.Empty, date, details.Message ?? string.Empty)
+            : null;
 
     private string? AuthorizationHeader() =>
         _options.Token is { } token ? $"Bearer {token}" : null;

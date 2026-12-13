@@ -16,4 +16,11 @@ public interface IGitHubClient
     /// <exception cref="HttpRequestException">L'API est injoignable ou refuse la requête.</exception>
     /// <exception cref="GitHubRateLimitException">Le quota d'appels est épuisé.</exception>
     Task<IReadOnlyList<Repository>> GetPublicRepositoriesAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Retourne le dernier commit d'un dépôt du compte, ou rien quand le dépôt est vide.
+    /// </summary>
+    /// <exception cref="HttpRequestException">L'API est injoignable ou refuse la requête.</exception>
+    /// <exception cref="GitHubRateLimitException">Le quota d'appels est épuisé.</exception>
+    Task<Commit?> GetLatestCommitAsync(string repositoryName, CancellationToken cancellationToken);
 }

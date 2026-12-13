@@ -2,45 +2,68 @@
 @inject IStringLocalizer<SharedResources> T
 @inject TimeProvider Clock
 
-@* Le « ls -la » du dossier virtuel d'un dépôt (ADR-0012). Mêmes colonnes et mêmes classes que
-   la liste des dépôts, pour qu'un dossier se lise comme l'autre. Chaque entrée est un lien vers
-   la commande qui l'ouvrirait : le dossier se parcourt aussi à la souris, et sans script. *@
-<p class="cli__total">total @Total.ToString(CultureInfo.InvariantCulture)</p>
+@* Le « ls » du dossier virtuel d'un dépôt (ADR-0012, ADR-0016), avec ou sans -a et -l. En
+   format long, mêmes colonnes et mêmes classes que la liste des dépôts, pour qu'un dossier se
+   lise comme l'autre. Chaque entrée est un lien vers la commande qui l'ouvrirait : le dossier
+   se parcourt aussi à la souris, et sans script. *@
+@if (!Options.HasFlag(LsOptions.LongFormat))
+{
+    @* Sans -l, ls écrit les noms côte à côte, colorés selon leur nature. *@
+    <ul class="ls-names">
+        @foreach (var entry in Entries)
+        {
+            <li><a class="@KindClassOf(entry)" href="@HrefOf(entry)"><span class="listing__name">@entry.Name</span></a></li>
+        }
+    </ul>
+}
+else
+{
+    <p class="cli__total">total @Total.ToString(CultureInfo.InvariantCulture)</p>
 
-<ul class="listing">
-    @foreach (var entry in Entries)
-    {
-        <li class="listing__item">
-            <a class="listing__link @KindClassOf(entry)" href="@HrefOf(entry)">
-                <span class="listing__mode" aria-hidden="true">@ModeOf(entry)</span>
-                <span class="listing__stars" aria-hidden="true">1</span>
-                <span class="listing__owner" aria-hidden="true">@Owner</span>
-                <span class="listing__language" aria-hidden="true">@Owner</span>
-                <span class="listing__size" aria-hidden="true">@entry.Size.ToString(CultureInfo.InvariantCulture)</span>
-                <span class="listing__date">
-                    @if (Repository.PushedAt is { } pushedAt)
-                    {
-                        <time datetime="@pushedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@pushedAt.ToString(DateFormatOf(pushedAt), CultureInfo.CurrentCulture)</time>
-                    }
-                </span>
-                <span class="listing__entry">
-                    <span class="listing__name">@entry.Name</span>
-                    @if (entry.Target is { } target)
-                    {
-                        <span class="listing__target"> -&gt; @target</span>
-                    }
-                </span>
-            </a>
-        </li>
-    }
-</ul>
+    <ul class="listing">
+        @foreach (var entry in Entries)
+        {
+            <li class="listing__item">
+                <a class="listing__link @KindClassOf(entry)" href="@HrefOf(entry)">
+                    <span class="listing__mode" aria-hidden="true">@ModeOf(entry)</span>
+                    <span class="listing__stars" aria-hidden="true">1</span>
+                    <span class="listing__owner" aria-hidden="true">@Owner</span>
+                    <span class="listing__language" aria-hidden="true">@Owner</span>
+                    <span class="listing__size" aria-hidden="true">@entry.Size.ToString(CultureInfo.InvariantCulture)</span>
+                    <span class="listing__date">
+                        @if (Repository.PushedAt is { } pushedAt)
+                        {
+                            <time datetime="@pushedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@pushedAt.ToString(DateFormatOf(pushedAt), CultureInfo.CurrentCulture)</time>
+                        }
+                    </span>
+                    <span class="listing__entry">
+                        <span class="listing__name">@entry.Name</span>
+                        @if (entry.Target is { } target)
+                        {
+                            <span class="listing__target"> -&gt; @target</span>
+                        }
+                    </span>
+                </a>
+            </li>
+        }
+    </ul>
+}
 
 @code {
     /// <summary>Dépôt dont on liste le dossier.</summary>
     [Parameter, EditorRequired]
     public required Repository Repository { get; set; }
 
-    private IReadOnlyList<DirectoryEntry> Entries => RepositoryDirectory.EntriesOf(Repository, CultureInfo.CurrentUICulture);
+    /// <summary>Les options de ls : -a, -l, ou les deux.</summary>
+    [Parameter]
+    public LsOptions Options { get; set; }
+
+    /// <summary>Les entrées montrées : sans -a, ni « . », ni « .. », ni fichier caché.</summary>
+    private IReadOnlyList<DirectoryEntry> Entries =>
+    [
+        .. RepositoryDirectory.EntriesOf(Repository, CultureInfo.CurrentUICulture)
+            .Where(entry => Options.HasFlag(LsOptions.All) || !entry.Name.StartsWith('.')),
+    ];
 
     private string Owner =>
         Repository.FullName.IndexOf('/') is var separateur && separateur > 0
