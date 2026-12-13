@@ -4,14 +4,9 @@
 @inject IOptions<SiteOptions> Site
 @inject NavigationManager Navigation
 
-@if (_repository is null)
-{
-    <PageTitle>@T["NotFound.Title"] — @Site.Value.Name</PageTitle>
-    <h1 class="page-title">@T["NotFound.Title"]</h1>
-    <p>@T["NotFound.Body"]</p>
-    <a class="button button--primary" href=".">@T["NotFound.Home"]</a>
-}
-else
+@* Un dépôt inconnu répond 404, et le middleware des codes d'état rejoue la page
+   introuvable, qui répond alors comme man-db. *@
+@if (_repository is not null)
 {
     <PageTitle>@_repository.Name — @Site.Value.Name</PageTitle>
     <SeoHead CanonicalPath="@($"/repos/{_repository.Slug.Value}")"
@@ -20,152 +15,146 @@ else
              ImageUrl="@_repository.ShowcaseImageUrl"
              StructuredData="@StructuredData" />
 
-    @* Le bandeau du site a disparu (ADR 0010) : ce fil porte donc aussi le changement de langue. *@
-    <nav class="breadcrumb">
-        <a href=".">← @T["Repo.Breadcrumb"]</a>
-        <CultureSelector />
-    </nav>
+    @* La fiche est la page de manuel du dépôt, section 7 : la commande qui l'aurait
+       affichée, la page, puis le prompt (ADR-0015). *@
+    <TerminalWindow WorkingDirectory="@WorkingDirectory">
+        <p class="cli__line" aria-hidden="true">
+            <span class="cli__prompt"><PromptText WorkingDirectory="@WorkingDirectory" /></span> man @_repository.Name
+        </p>
 
-    <article class="repo">
-        <header class="repo__header">
-            <RepositoryCover Repository="_repository" Class="cover--card" Eager="true" />
+        <article class="man">
+            <p class="man__edge" aria-hidden="true">@Terminal.ManualHeaderOf(_repository.Name, Section, T["ManPage.Title"].Value)</p>
 
-            <div class="repo__intro">
-                <h1 class="page-title">@_repository.Name</h1>
-                <p class="repo__fullname"><code>@_repository.FullName</code></p>
+            <section class="man__section">
+                <h2>@T["ManPage.Name"]</h2>
+                <div class="man__body"><h1 class="man__title">@_repository.Name</h1> - @(Summary ?? _repository.FullName)</div>
+            </section>
 
-                @if (Summary is { } summary)
-                {
-                    <p class="repo__tagline">@summary</p>
-                }
+            <section class="man__section">
+                <h2>@T["ManPage.Synopsis"]</h2>
+                @* Le clonage en HTTPS : il marche sans clé SSH configurée. *@
+                <p class="man__body"><code>git clone @(_repository.HtmlUrl).git</code></p>
+            </section>
 
-                @if (_repository.IsArchived)
-                {
-                    <p class="notice notice--warning">@T["Repo.ArchivedNotice"]</p>
-                }
-
-                <dl class="repo__facts">
-                    @if (_repository.Language is { } language)
+            <section class="man__section">
+                <h2>@T["ManPage.Description"]</h2>
+                <div class="man__body">
+                    @if (_repository.IsArchived)
                     {
-                        <div>
-                            <dt>@T["Repo.Language"]</dt>
-                            <dd>@language</dd>
-                        </div>
+                        <p class="man__warning">@T["Repo.ArchivedNotice"]</p>
                     }
 
-                    <div>
-                        <dt>@T["Repo.Stars"]</dt>
-                        <dd>@_repository.Stars.ToString("N0", CultureInfo.CurrentCulture)</dd>
-                    </div>
+                    @if (Description is { } description)
+                    {
+                        @* Le contenu éditorial est rédigé par nous et rendu en texte, pas en
+                           HTML : aucune balise saisie dans le fichier ne peut s'exécuter. *@
+                        @foreach (var paragraph in SplitParagraphs(description))
+                        {
+                            <p>@paragraph</p>
+                        }
+                    }
+                    else
+                    {
+                        <p>@T["Repo.NoDescription"]</p>
+                    }
+                </div>
+            </section>
 
-                    <div>
-                        <dt>@T["Repo.Forks"]</dt>
-                        <dd>@_repository.Forks.ToString("N0", CultureInfo.CurrentCulture)</dd>
-                    </div>
+            @if (_repository.Topics.Count > 0)
+            {
+                <section class="man__section">
+                    <h2>@T["ManPage.Topics"]</h2>
+                    <ul class="man__body man__words">
+                        @foreach (var topic in _repository.Topics)
+                        {
+                            <li><a href="?topic=@Uri.EscapeDataString(topic)">@topic</a></li>
+                        }
+                    </ul>
+                </section>
+            }
 
-                    <div>
-                        <dt>@T["Repo.License"]</dt>
-                        <dd>@(_repository.License ?? T["Repo.NoLicense"].Value)</dd>
-                    </div>
+            <section class="man__section">
+                <h2>@T["ManPage.Details"]</h2>
+                <dl class="man__body man__facts">
+                    @if (_repository.Language is { } language)
+                    {
+                        <dt>@T["Repo.Language"]</dt>
+                        <dd>@language</dd>
+                    }
+
+                    <dt>@T["Repo.Stars"]</dt>
+                    <dd>@_repository.Stars.ToString("N0", CultureInfo.CurrentCulture)</dd>
+
+                    <dt>@T["Repo.Forks"]</dt>
+                    <dd>@_repository.Forks.ToString("N0", CultureInfo.CurrentCulture)</dd>
+
+                    <dt>@T["Repo.License"]</dt>
+                    <dd>@(_repository.License ?? T["Repo.NoLicense"].Value)</dd>
 
                     @if (_repository.PushedAt is { } pushedAt)
                     {
-                        <div>
-                            <dt>@T["Repo.UpdatedAt"]</dt>
-                            <dd>
-                                <time datetime="@pushedAt.ToString("O", CultureInfo.InvariantCulture)">
-                                    @pushedAt.ToString("d", CultureInfo.CurrentCulture)
-                                </time>
-                            </dd>
-                        </div>
+                        <dt>@T["Repo.UpdatedAt"]</dt>
+                        <dd><time datetime="@pushedAt.ToString("O", CultureInfo.InvariantCulture)">@pushedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</time></dd>
                     }
 
                     @if (_repository.CreatedAt is { } createdAt)
                     {
-                        <div>
-                            <dt>@T["Repo.CreatedAt"]</dt>
-                            <dd>
-                                <time datetime="@createdAt.ToString("O", CultureInfo.InvariantCulture)">
-                                    @createdAt.ToString("d", CultureInfo.CurrentCulture)
-                                </time>
-                            </dd>
-                        </div>
+                        <dt>@T["Repo.CreatedAt"]</dt>
+                        <dd><time datetime="@createdAt.ToString("O", CultureInfo.InvariantCulture)">@createdAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</time></dd>
                     }
                 </dl>
+            </section>
 
-                <div class="repo__actions">
-                    <a class="button button--primary" href="@_repository.HtmlUrl"
-                       rel="noopener noreferrer external" target="_blank">
-                        @T["Repo.ViewOnGitHub"]
-                    </a>
+            @if (_repository.Screenshots.Count > 0)
+            {
+                @* Les vraies captures montrent le projet lui-même : elles restent, et une
+                   image qui ne répond pas se retire plutôt que de laisser un cadre vide. *@
+                <section class="man__section">
+                    <h2>@T["ManPage.Screenshots"]</h2>
+                    <ul class="man__body shots">
+                        @foreach (var shot in _repository.Screenshots)
+                        {
+                            <li>
+                                <img src="@shot.Url" alt="@shot.Caption.For(CultureInfo.CurrentUICulture)"
+                                     loading="lazy" decoding="async" onerror="this.remove()" />
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            <section class="man__section">
+                <h2>@T["ManPage.SeeAlso"]</h2>
+                @* Sans fil d'Ariane, le retour à la liste est une référence de man. *@
+                <dl class="man__body man__facts">
+                    <dt><a href=".">ls(1)</a></dt>
+                    <dd>@T["ManPage.ListRepos"]</dd>
+
+                    <dt>GitHub</dt>
+                    <dd><a href="@_repository.HtmlUrl" rel="noopener noreferrer external" target="_blank">@_repository.HtmlUrl</a></dd>
 
                     @if (_repository.HomepageUrl is { } demo)
                     {
-                        <a class="button button--ghost" href="@demo"
-                           rel="noopener noreferrer external" target="_blank">
-                            @T["Repo.Demo"]
-                        </a>
+                        <dt>@T["Repo.Demo"]</dt>
+                        <dd><a href="@demo" rel="noopener noreferrer external" target="_blank">@demo</a></dd>
                     }
-                </div>
-
-                <p class="repo__clone">
-                    <label for="clone">@T["Repo.Clone"]</label>
-                    @* En lecture seule plutôt qu'en simple texte : la commande se sélectionne
-                       d'un clic, et sans JavaScript — le site est rendu côté serveur. *@
-                    <input id="clone" type="text" readonly value="@CloneCommand" onfocus="this.select()" />
-                </p>
-            </div>
-        </header>
-
-        @if (_repository.Topics.Count > 0)
-        {
-            <section class="repo__section">
-                <h2>@T["Repo.Topics"]</h2>
-                <ul class="tags">
-                    @foreach (var topic in _repository.Topics)
-                    {
-                        <li><a class="tag" href="?topic=@Uri.EscapeDataString(topic)">@topic</a></li>
-                    }
-                </ul>
+                </dl>
             </section>
-        }
 
-        <section class="repo__section">
-            <h2>@T["Repo.About"]</h2>
-            @if (Description is { } description)
-            {
-                @* Le contenu éditorial est rédigé par nous et rendu en texte, pas en HTML :
-                   aucune balise saisie dans le fichier ne peut s'exécuter dans la page. *@
-                @foreach (var paragraph in SplitParagraphs(description))
-                {
-                    <p>@paragraph</p>
-                }
-            }
-            else
-            {
-                <p class="muted">@T["Repo.NoDescription"]</p>
-            }
-        </section>
+            <p class="man__edge" aria-hidden="true">@Terminal.ManualFooterOf(Terminal.HostOf(Site.Value.Name), Section, _repository.Name)</p>
+        </article>
 
-        @if (_repository.Screenshots.Count > 0)
-        {
-            <section class="repo__section">
-                <h2>@T["Repo.Screenshots"]</h2>
-                <ul class="shots">
-                    @foreach (var shot in _repository.Screenshots)
-                    {
-                        <li>
-                            <img src="@shot.Url" alt="@shot.Caption.For(CultureInfo.CurrentUICulture)"
-                                 loading="lazy" decoding="async" />
-                        </li>
-                    }
-                </ul>
-            </section>
-        }
-    </article>
+        <PromptForm WorkingDirectory="@WorkingDirectory" />
+    </TerminalWindow>
 }
 
 @code {
+    /// <summary>Le dossier des dépôts, d'où l'on consulte leurs pages.</summary>
+    private const string WorkingDirectory = "~/repos";
+
+    /// <summary>La section des sujets divers : un dépôt n'est pas une commande.</summary>
+    private const int Section = 7;
+
     private Repository? _repository;
 
     /// <summary>Identifiant du dépôt dans l'URL.</summary>
@@ -193,9 +182,6 @@ else
     private string? Summary => _repository?.Description.For(CultureInfo.CurrentUICulture);
 
     private string? Description => _repository?.LongDescription.For(CultureInfo.CurrentUICulture) ?? Summary;
-
-    /// <summary>Commande de clonage, en HTTPS : elle marche sans clé SSH configurée.</summary>
-    private string CloneCommand => $"git clone {_repository!.HtmlUrl}.git";
 
     /// <summary>Fiche schema.org du dépôt, pour que le moteur en fasse un résultat enrichi.</summary>
     private string StructuredData => RepositoryStructuredData.ToJsonLd(

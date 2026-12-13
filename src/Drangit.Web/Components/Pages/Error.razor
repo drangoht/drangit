@@ -5,19 +5,26 @@
 
 <PageTitle>@T["Error.Title"] — @Site.Value.Name</PageTitle>
 
-<h1 class="page-title">@T["Error.Title"]</h1>
-<p>@T["Error.Body"]</p>
+@* Une erreur du serveur, c'est le programme qui s'arrête net : bash écrit l'erreur de
+   segmentation et rend la main (ADR-0015). *@
+<TerminalWindow WorkingDirectory="@WorkingDirectory">
+    <h1 class="visually-hidden">@T["Error.Title"]</h1>
+    <pre class="cli__error">@T["Error.Segfault"]</pre>
+    <p class="cli__output">@T["Error.Body"] <a href=".">@T["NotFound.Home"]</a></p>
 
-@if (RequestId is { Length: > 0 } requestId)
-{
-    @* Seul l'identifiant de corrélation est montré : le détail de l'exception reste
-       dans les journaux du serveur. *@
-    <p class="muted"><code>@string.Format(CultureInfo.CurrentCulture, T["Error.RequestId"].Value, requestId)</code></p>
-}
+    @if (RequestId is { Length: > 0 } requestId)
+    {
+        @* Seul l'identifiant de corrélation est montré : le détail de l'exception reste
+           dans les journaux du serveur. *@
+        <p class="cli__output muted">@string.Format(CultureInfo.CurrentCulture, T["Error.RequestId"].Value, requestId)</p>
+    }
 
-<p><a class="button button--primary" href=".">@T["NotFound.Home"]</a></p>
+    <PromptForm WorkingDirectory="@WorkingDirectory" />
+</TerminalWindow>
 
 @code {
+    private const string WorkingDirectory = "~/repos";
+
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 

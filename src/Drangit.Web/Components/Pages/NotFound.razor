@@ -1,10 +1,64 @@
 @page "/not-found"
 @layout MainLayout
+@using Microsoft.AspNetCore.Diagnostics
 @inject IStringLocalizer<SharedResources> T
 @inject IOptions<SiteOptions> Site
+@inject NavigationManager Navigation
 
 <PageTitle>@T["NotFound.Title"] — @Site.Value.Name</PageTitle>
 
-<h1 class="page-title">@T["NotFound.Title"]</h1>
-<p>@T["NotFound.Body"]</p>
-<p><a class="button button--primary" href=".">@T["NotFound.Home"]</a></p>
+@* Une adresse qui ne mène nulle part, c'est un « cd » vers un dossier absent ; celle d'un
+   dépôt inconnu, un « man » sans page, qui répond comme sur l'accueil (ADR-0015). *@
+<TerminalWindow WorkingDirectory="@WorkingDirectory">
+    <h1 class="visually-hidden">@T["NotFound.Title"]</h1>
+
+    @if (MissingRepository is { } slug)
+    {
+        <p class="cli__line" aria-hidden="true">
+            <span class="cli__prompt"><PromptText WorkingDirectory="@WorkingDirectory" /></span> man @slug
+        </p>
+        <pre class="cli__error">@string.Format(CultureInfo.InvariantCulture, T["Man.NoEntry"].Value, slug)</pre>
+    }
+    else
+    {
+        <p class="cli__line" aria-hidden="true">
+            <span class="cli__prompt"><PromptText WorkingDirectory="@WorkingDirectory" /></span> cd @RequestedPath
+        </p>
+        <pre class="cli__error">@string.Format(CultureInfo.InvariantCulture, T["NotFound.NoSuchFile"].Value, RequestedPath)</pre>
+    }
+
+    <p class="cli__output">@T["NotFound.Body"] <a href=".">@T["NotFound.Home"]</a></p>
+
+    <PromptForm WorkingDirectory="@WorkingDirectory" />
+</TerminalWindow>
+
+@code {
+    private const string WorkingDirectory = "~/repos";
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    /// <summary>
+    /// L'adresse demandée, sans le préfixe de langue : celle d'origine quand la page est
+    /// rejouée par le middleware des codes d'état, celle de la navigation sinon.
+    /// </summary>
+    private string RequestedPath
+    {
+        get
+        {
+            var requested = new PathString(
+                HttpContext?.Features.Get<IStatusCodeReExecuteFeature>()?.OriginalPath
+                ?? "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?')[0]);
+
+            return (CulturePath.TryDetach(requested, out _, out var rest) ? rest : requested).Value ?? "/";
+        }
+    }
+
+    /// <summary>Le dépôt que l'adresse demandait, quand c'est celle d'une fiche.</summary>
+    private string? MissingRepository =>
+        new PathString(RequestedPath).StartsWithSegments("/repos", StringComparison.OrdinalIgnoreCase, out var rest)
+        && rest.Value?.TrimStart('/') is { Length: > 0 } slug
+        && !slug.Contains('/', StringComparison.Ordinal)
+            ? slug
+            : null;
+}

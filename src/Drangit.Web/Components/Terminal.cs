@@ -47,16 +47,37 @@ public static class Terminal
     /// <param name="source">D'où vient la page, à gauche du pied.</param>
     public static string ManualPageOf(string topic, string title, string body, string source)
     {
-        ArgumentNullException.ThrowIfNull(topic);
+        return ManualHeaderOf(topic, 1, title) + "\n\n" + body + "\n\n" + ManualFooterOf(source, 1, topic);
+    }
+
+    /// <summary>
+    /// L'en-tête d'une page de manuel : la page et sa section aux deux bords, le titre au centre.
+    /// </summary>
+    public static string ManualHeaderOf(string topic, int section, string title)
+    {
         ArgumentNullException.ThrowIfNull(title);
+
+        var reference = ReferenceOf(topic, section);
+        var gap = Math.Max(4, ManualWidth - (2 * reference.Length) - title.Length);
+
+        return reference + new string(' ', (gap + 1) / 2) + title + new string(' ', gap / 2) + reference;
+    }
+
+    /// <summary>Le pied d'une page de manuel : sa source à gauche, la page à droite.</summary>
+    public static string ManualFooterOf(string source, int section, string topic)
+    {
         ArgumentNullException.ThrowIfNull(source);
 
-        var reference = topic.ToUpperInvariant() + "(1)";
-        var gap = Math.Max(2, ManualWidth - (2 * reference.Length) - title.Length);
-        var header = reference + new string(' ', (gap + 1) / 2) + title + new string(' ', gap / 2) + reference;
-        var footer = source + new string(' ', Math.Max(2, ManualWidth - source.Length - reference.Length)) + reference;
+        var reference = ReferenceOf(topic, section);
 
-        return header + "\n\n" + body + "\n\n" + footer;
+        return source + new string(' ', Math.Max(2, ManualWidth - source.Length - reference.Length)) + reference;
+    }
+
+    private static string ReferenceOf(string topic, int section)
+    {
+        ArgumentNullException.ThrowIfNull(topic);
+
+        return string.Create(CultureInfo.InvariantCulture, $"{topic.ToUpperInvariant()}({section})");
     }
 
     /// <summary>Les droits d'un dépôt, tels que « ls -l » les écrit en tête de ligne.</summary>

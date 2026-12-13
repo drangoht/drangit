@@ -657,4 +657,43 @@ Afficher la page de manuel PAGE.
 
 Documentation complète : man man</value>
   </data>
+  <data name="ManPage.Title" xml:space="preserve">
+    <value>Dépôts de drangoht</value>
+  </data>
+  <data name="ManPage.Name" xml:space="preserve">
+    <value>NOM</value>
+  </data>
+  <data name="ManPage.Synopsis" xml:space="preserve">
+    <value>SYNOPSIS</value>
+  </data>
+  <data name="ManPage.Description" xml:space="preserve">
+    <value>DESCRIPTION</value>
+  </data>
+  <data name="ManPage.Topics" xml:space="preserve">
+    <value>SUJETS</value>
+  </data>
+  <data name="ManPage.Details" xml:space="preserve">
+    <value>INFORMATIONS</value>
+  </data>
+  <data name="ManPage.Screenshots" xml:space="preserve">
+    <value>CAPTURES</value>
+  </data>
+  <data name="ManPage.SeeAlso" xml:space="preserve">
+    <value>VOIR AUSSI</value>
+  </data>
+  <data name="ManPage.ListRepos" xml:space="preserve">
+    <value>la liste des dépôts</value>
+  </data>
+  <data name="NotFound.NoSuchFile" xml:space="preserve">
+    <value>bash: cd: {0} : Aucun fichier ou dossier de ce type</value>
+  </data>
+  <data name="Error.Segfault" xml:space="preserve">
+    <value>Erreur de segmentation (core dumped)</value>
+  </data>
+  <data name="About.Finger" xml:space="preserve">
+    <value>Login: {0}                         Name: {0}
+Directory: /home/{0}               Shell: /bin/bash
+No mail.
+Plan:</value>
+  </data>
 </root>

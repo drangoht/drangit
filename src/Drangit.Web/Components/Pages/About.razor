@@ -5,28 +5,33 @@
 <PageTitle>@T["About.Title"] — @Site.Value.Name</PageTitle>
 <SeoHead CanonicalPath="/about" Title="@T["About.Title"]" Description="@T["About.Body"]" />
 
-@* Le bandeau du site a disparu (ADR 0010) : ce fil porte le retour et la langue. *@
-<nav class="breadcrumb">
-    <a href=".">← @T["Repo.Breadcrumb"]</a>
-    <CultureSelector />
-</nav>
+@* « À propos », c'est ce que finger dit du compte : son en-tête reste en anglais, comme le
+   motd, et le plan est traduit (ADR-0015). *@
+<TerminalWindow WorkingDirectory="@WorkingDirectory">
+    <p class="cli__line" aria-hidden="true">
+        <span class="cli__prompt"><PromptText WorkingDirectory="@WorkingDirectory" /></span> finger @Terminal.User
+    </p>
 
-<h1 class="page-title">@T["About.Title"]</h1>
+    <h1 class="visually-hidden">@T["About.Title"]</h1>
+    <pre class="cli__output">@string.Format(CultureInfo.InvariantCulture, T["About.Finger"].Value, Terminal.User)</pre>
+    <div class="cli__output finger__plan">
+        <p>@T["About.Body"]</p>
+        <dl class="man__facts">
+            <dt>GitHub</dt>
+            <dd><a href="@Site.Value.GitHubUrl" rel="noopener noreferrer external" target="_blank">@Site.Value.GitHubUrl</a></dd>
 
-<div class="prose">
-    <h2>@T["About.Heading"]</h2>
-    <p>@T["About.Body"]</p>
+            @if (!string.IsNullOrWhiteSpace(Site.Value.ItchProfileUrl))
+            {
+                <dt>itch.io</dt>
+                <dd><a href="@Site.Value.ItchProfileUrl" rel="noopener noreferrer external" target="_blank">@Site.Value.ItchProfileUrl</a></dd>
+            }
+        </dl>
+    </div>
 
-    <h2>@T["About.Links"]</h2>
-    <ul>
-        <li>
-            <a href="@Site.Value.GitHubUrl" rel="noopener noreferrer external" target="_blank">GitHub</a>
-        </li>
-        @if (!string.IsNullOrWhiteSpace(Site.Value.ItchProfileUrl))
-        {
-            <li>
-                <a href="@Site.Value.ItchProfileUrl" rel="noopener noreferrer external" target="_blank">itch.io</a>
-            </li>
-        }
-    </ul>
-</div>
+    <PromptForm WorkingDirectory="@WorkingDirectory" />
+</TerminalWindow>
+
+@code {
+    /// <summary>finger se tape depuis le dossier personnel.</summary>
+    private const string WorkingDirectory = "~";
+}

@@ -947,6 +947,94 @@ h1.cli__note {
     white-space: pre-wrap;
 }
 
+/* --- Page de manuel (la fiche d'un dépôt, ADR-0015) ------------------------ */
+
+/* Comme man dans un terminal : les rubriques en gras au bord gauche, leur texte en retrait
+   de sept colonnes, et rien d'autre — ni cadre, ni fond, ni taille de titre. */
+.man {
+    margin-top: 0.5rem;
+    color: var(--text);
+    font-size: 0.9rem;
+}
+
+/* L'en-tête et le pied tiennent sur 78 colonnes : sur un écran étroit, ils se replient
+   plutôt que de faire défiler la page de côté. */
+.man__edge {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.man__section {
+    margin-top: 1.4em;
+}
+
+.man__section h2 {
+    margin: 0;
+    font-size: inherit;
+    font-weight: 700;
+    letter-spacing: normal;
+}
+
+.man__body {
+    max-width: 72ch;
+    margin: 0;
+    padding-left: 7ch;
+}
+
+.man__body p {
+    margin: 0 0 0.8em;
+}
+
+/* Le nom du dépôt, en gras comme man écrit le nom de la commande dans NOM. */
+.man__title {
+    display: inline;
+    font-size: inherit;
+    font-weight: 700;
+}
+
+.man__warning {
+    color: var(--warning);
+}
+
+.man__words {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 2ch;
+    list-style: none;
+}
+
+/* Les informations et les renvois en deux colonnes, comme les options d'une page de man. */
+.man__facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0 3ch;
+    margin: 0;
+}
+
+.man__facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.man__body.shots {
+    max-width: none;
+    margin-top: 0.3em;
+}
+
+/* Le plan de finger : le texte de présentation, puis les adresses. */
+.finger__plan {
+    max-width: 72ch;
+}
+
+.finger__plan p {
+    margin: 0 0 0.8em;
+}
+
+.finger__plan .man__facts {
+    padding-left: 2ch;
+}
+
 /* La première ligne de « ls -la ». */
 .cli__total {
     margin: 0;
