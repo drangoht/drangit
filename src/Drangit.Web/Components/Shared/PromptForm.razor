@@ -1,0 +1,25 @@
+@inject IStringLocalizer<SharedResources> T
+
+@* Le prompt est un vrai formulaire GET : il fonctionne sans JavaScript, et une commande y mène
+   à la même adresse qu'un clic y aurait menée (ADR 0008). Il part vers l'accueil, qui lit la
+   commande, quelle que soit la page où on la tape. Il est la dernière ligne de l'écran et
+   défile avec lui : l'invite suit la dernière sortie au lieu d'attendre au pied de la
+   fenêtre. *@
+<form method="get" action="." class="cli__form" role="search">
+    <label class="cli__prompt" for="c"><PromptText WorkingDirectory="@WorkingDirectory" /></label>
+    @* Pas de texte indicatif : un terminal laisse la ligne vide. *@
+    <input type="text" id="c" name="c" autocomplete="off" spellcheck="false"
+           aria-label="@T["Prompt.Label"]" />
+    @ChildContent
+    <button type="submit" class="visually-hidden">@T["Filter.Apply"]</button>
+</form>
+
+@code {
+    /// <summary>Le dossier où l'on se trouve, que l'invite affiche.</summary>
+    [Parameter, EditorRequired]
+    public required string WorkingDirectory { get; set; }
+
+    /// <summary>Les champs cachés qui repartent avec la commande, s'il y en a.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

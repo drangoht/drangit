@@ -21,6 +21,20 @@ public static class Terminal
     /// </summary>
     private static readonly TimeSpan RecentWindow = TimeSpan.FromSeconds(31_556_952 / 2);
 
+    /// <summary>Le compte dont la session est ouverte.</summary>
+    public const string User = "drangoht";
+
+    /// <summary>Le nom de la machine : celui du site en minuscules, comme un hostname.</summary>
+    public static string HostOf(string siteName)
+    {
+        ArgumentNullException.ThrowIfNull(siteName);
+
+        return siteName.ToLowerInvariant();
+    }
+
+    /// <summary>Le <c>utilisateur@hôte</c> de l'invite et de la barre de titre.</summary>
+    public static string UserHostOf(string siteName) => $"{User}@{HostOf(siteName)}";
+
     /// <summary>La largeur où man aligne ses en-têtes : celle d'un terminal de 80 colonnes.</summary>
     public const int ManualWidth = 78;
 

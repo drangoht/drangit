@@ -1,0 +1,33 @@
+@inject IOptions<SiteOptions> Site
+
+@* Toute page du site tient dans une fenêtre de terminal : la barre de titre que bash pose
+   sous Debian, puis l'écran qui défile (ADR 0010, ADR-0015). *@
+<div class="window">
+    <div class="window__bar">
+        <span class="window__dots" aria-hidden="true"></span>
+        <span class="window__name">@($"{Terminal.UserHostOf(Site.Value.Name)}: {WorkingDirectory}")</span>
+        <span class="window__meta">@Meta</span>
+        @* Le bandeau du site ayant disparu, la barre de titre porte le changement de langue :
+           les adresses sont par langue (ADR 0006) et il faut pouvoir passer de l'une à
+           l'autre autrement qu'en éditant l'URL. *@
+        <CultureSelector />
+    </div>
+
+    <div class="window__screen">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    /// <summary>Le dossier où l'on se trouve, repris dans la barre de titre.</summary>
+    [Parameter, EditorRequired]
+    public required string WorkingDirectory { get; set; }
+
+    /// <summary>Ce que la barre de titre dit en plus, à gauche.</summary>
+    [Parameter]
+    public RenderFragment? Meta { get; set; }
+
+    /// <summary>L'écran : ce qui a été écrit, puis le prompt.</summary>
+    [Parameter, EditorRequired]
+    public required RenderFragment ChildContent { get; set; }
+}
