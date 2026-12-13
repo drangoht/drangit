@@ -696,15 +696,14 @@ h1.cli__note {
    c'est l'invite et le texte tapé, comme dans un terminal. Le bouton d'envoi est là mais
    masqué — la touche Entrée suffit, et un bouton « Appliquer » casserait l'illusion sans
    rien apporter à qui navigue au clavier. */
-/* Dans la continuité de l'écran, sans séparateur ni décalage : c'est la dernière ligne du
-   terminal, pas un champ posé sous lui. Le calage horizontal reprend celui de l'écran. */
+/* La dernière ligne de l'écran, à la suite de la dernière sortie : l'écran porte déjà les
+   marges, le formulaire n'en ajoute pas. */
 .cli__form {
     display: flex;
     align-items: baseline;
     gap: 0.6ch;
-    padding: 0.35rem 1.15rem 0.9rem;
+    padding: 0.35rem 0 0.4rem;
     font-size: 0.95rem;
-    background: var(--scanlines);
 }
 
 .cli__form input {

@@ -241,11 +241,12 @@
             </div>
             }
         </div>
-    </div>
 
     @* Le prompt est un vrai formulaire GET : il fonctionne sans JavaScript, et une commande
        y mène à la même adresse qu'un clic y aurait menée (ADR 0008). C'est désormais le seul
-       chemin vers un filtre, d'où la mention des commandes utiles dans son invite. *@
+       chemin vers un filtre, d'où la mention des commandes utiles dans son invite. Il est la
+       dernière ligne de l'écran, et défile avec lui : comme dans un terminal, l'invite suit
+       la dernière sortie au lieu d'attendre au pied de la fenêtre. *@
     <form method="get" class="cli__form" role="search">
         <label class="cli__prompt" for="c">@PromptText</label>
         @* Pas de texte indicatif : un terminal laisse la ligne vide. Les exemples sous la
@@ -260,6 +261,7 @@
         }
         <button type="submit" class="visually-hidden">@T["Filter.Apply"]</button>
     </form>
+    </div>
 </div>
 
 @* Les raccourcis n'existent que si le script est là : il retire lui-même l'attribut. Les
