@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Shouldly;
 
@@ -358,6 +359,20 @@ public sealed class SiteTests : IClassFixture<SiteFactoryFixture>
         // Seul le premier mot désigne une commande : « pwd » plus loin dans la ligne est un
         // terme cherché comme un autre.
         reponse.StatusCode.ShouldBe(HttpStatusCode.Found);
+    }
+
+    [Fact]
+    public async Task Accueil_EcritLInviteALaSuiteDeLaSortie()
+    {
+        var html = await CreateClient().GetStringAsync("/en/", CancellationToken.None);
+
+        // Comme dans un terminal, l'invite est la dernière ligne de l'écran qui défile, pas un
+        // champ posé sous lui : le formulaire ferme l'écran, puis la fenêtre.
+        Regex.IsMatch(
+                html,
+                "class=\"window__screen\".*<form[^>]*class=\"cli__form\".*?</form>\\s*</div>\\s*</div>",
+                RegexOptions.Singleline)
+            .ShouldBeTrue();
     }
 
     [Fact]

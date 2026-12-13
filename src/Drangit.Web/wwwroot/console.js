@@ -68,10 +68,10 @@
 
     log.className = "cli__log";
 
-    // Dans l'écran, à la suite de ce qui y est déjà écrit : la sortie appartient au
-    // terminal. L'insérer entre l'écran et le prompt la mettrait hors de la zone qui
-    // défile, et elle s'empilerait sous la fenêtre.
-    (screen || form.parentNode).appendChild(log);
+    // Dans l'écran, à la suite de ce qui y est déjà écrit et juste au-dessus du prompt, qui
+    // en est la dernière ligne : chaque sortie repousse l'invite d'autant, comme dans un
+    // terminal.
+    form.parentNode.insertBefore(log, form);
 
     // Les raccourcis sont annoncés seulement maintenant : sans ce fichier, ni Tab ni Ctrl+L
     // ne font quoi que ce soit, et les afficher d'emblée promettrait ce qui n'existe pas.
@@ -753,6 +753,15 @@
         at = keepBefore ? at : 0;
         input.setSelectionRange(at, at);
     }
+
+    // Le prompt défile avec l'écran : remonté pour relire une sortie, il sort du cadre. Une
+    // touche ramène l'écran à sa dernière ligne, comme le « défiler à la frappe » de GNOME
+    // Terminal. Une touche de modification seule n'écrit rien : elle ne déplace rien non plus.
+    input.addEventListener("keydown", function (event) {
+        if (screen && ["Shift", "Control", "Alt", "Meta"].indexOf(event.key) < 0) {
+            screen.scrollTop = screen.scrollHeight;
+        }
+    });
 
     input.addEventListener("keydown", function (event) {
         if (event.key === "Enter") {
