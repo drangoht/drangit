@@ -547,6 +547,12 @@ h1.cli__note {
     display: none;
 }
 
+/* La marge sépare le journal de l'accueil ; une fois l'accueil effacé par « clear », elle
+   laisserait un vide au-dessus de la première ligne de l'écran. */
+.cli__initial[hidden] + .cli__log {
+    margin-top: 0;
+}
+
 .cli__log pre {
     margin: 0;
     overflow-x: auto;
