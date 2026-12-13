@@ -142,10 +142,16 @@ docker compose up -d          # lit .env (voir .env.example)
   commande, c'est ajouter son nom à ces listes et ses deux textes dans les deux `.resx`. Un
   `man` qu'aucune page ne couvre arrive au parseur (`MissingManual`) et répond comme man-db.
 - **`cd <dépôt>` entre dans un dossier virtuel** (ADR 0012) : `?cwd=<slug>` sur l'accueil,
-  renvoyé par un champ caché du formulaire. Le dossier ne montre que ce que le catalogue sait
-  (`RepositoryDirectory`) — aucune requête GitHub de plus. Ses sorties (`cat readme.md`,
-  `tree`…) dépendent du dépôt : après un `cd` chargé par le script, `moveTo` reprend l'invite,
-  le titre, le champ caché et les sorties de la page rapportée.
+  renvoyé par un champ caché du formulaire. Un nom qui ne désigne aucun dépôt, inconnu ou
+  ambigu, répond `No such file or directory` avec la recherche suggérée (`NoSuchDirectory`,
+  ADR-0016). Le dossier montre ce que le catalogue sait (`RepositoryDirectory`) : en entrant,
+  `ls` ; `ls -a`, `ls -l`, `ls -la` sont des sorties (`LsVariants`). **Une seule requête
+  GitHub de plus, et seulement dans un dossier** : le dernier commit, pour `git log -1`
+  (`IRepositoryCatalog.GetHistoryAsync`, mis en cache comme le catalogue ; un échec répond
+  sans historique et n'empêche pas la page). Du commit, seuls l'empreinte, le nom de l'auteur,
+  la date et le message sortent de `Repositories/GitHub/` — jamais l'adresse ni le compte.
+  Les sorties du dossier dépendent du dépôt : après un `cd` chargé par le script, `moveTo`
+  reprend l'invite, le titre, le champ caché et les sorties de la page rapportée.
 - **Le script du prompt est sous tests** (ADR 0014). Les calculs (`!!`, complétion, colonnes,
   résolution d'une sortie) vivent dans `wwwroot/console-core.js`, sans DOM, testés par
   `node --test tests/console/console-core.test.js`. Les gestes sont des parcours Playwright

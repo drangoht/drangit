@@ -26,6 +26,20 @@ internal sealed class FakeGitHubClient : IGitHubClient
     public static FakeGitHubClient Failing(Exception? failure = null) =>
         new([], failure ?? new HttpRequestException("GitHub est injoignable."));
 
+    /// <summary>Le dernier commit de chaque dépôt, par nom ; un dépôt absent est vide.</summary>
+    public Dictionary<string, Commit> LatestCommits { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public int CommitCallCount { get; private set; }
+
+    public Task<Commit?> GetLatestCommitAsync(string repositoryName, CancellationToken cancellationToken)
+    {
+        CommitCallCount++;
+
+        return _failure is not null
+            ? Task.FromException<Commit?>(_failure)
+            : Task.FromResult(LatestCommits.GetValueOrDefault(repositoryName));
+    }
+
     public Task<IReadOnlyList<Repository>> GetPublicRepositoriesAsync(CancellationToken cancellationToken)
     {
         CallCount++;

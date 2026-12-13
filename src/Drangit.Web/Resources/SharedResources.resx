@@ -198,6 +198,7 @@ Move around
   open &lt;repository&gt;    open a repository page
   cd &lt;repository&gt;      enter a repository's directory
   cat README.md  tree  read the directory you are in
+  ls -la  git log -1   its hidden files, its latest commit
   open .               open the page of the repository you are in
   cd about             go to the About page
   cd /                 back to the list
@@ -422,7 +423,9 @@ SYNOPSIS
 
 DESCRIPTION
        List the public repositories of the account. Inside the directory of
-       a repository (see cd(1)), ls with no option lists its files instead.
+       a repository (see cd(1)), ls with no option writes the names of its
+       files; -a adds the hidden ones, -l uses the long format, -la does
+       both.
 
        ll and dir are aliases of ls -l. Any word that is not an option is a
        search term, as with find(1).
@@ -471,7 +474,7 @@ SYNOPSIS
 DESCRIPTION
        Enter the directory of the repository DIR, where ls(1), cat(1) and
        tree(1) read its files. A part of the name is enough when it names
-       a single repository; otherwise, cd searches for it.
+       a single repository; otherwise, cd fails and offers the search.
 
        cd with no DIR, or with .., ~ or /, goes back to ~/repos. From the
        directory of a repository, cd ../OTHER enters its neighbour.
@@ -669,5 +672,14 @@ Full documentation: man man</value>
 Directory: /home/{0}               Shell: /bin/bash
 No mail.
 Plan:</value>
+  </data>
+  <data name="GitLog.NotARepository" xml:space="preserve">
+    <value>fatal: not a git repository (or any of the parent directories): .git</value>
+  </data>
+  <data name="GitLog.NoCommits" xml:space="preserve">
+    <value>fatal: bad default revision 'HEAD'</value>
+  </data>
+  <data name="GitLog.Unavailable" xml:space="preserve">
+    <value>fatal: unable to read the history from GitHub right now; try again later</value>
   </data>
 </root>

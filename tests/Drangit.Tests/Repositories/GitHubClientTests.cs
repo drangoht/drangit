@@ -187,6 +187,78 @@ public sealed class GitHubClientTests
         depot.ShowcaseImageUrl.ShouldBeNull();
     }
 
+    // Extrait de la réponse documentée de GET /repos/{owner}/{repo}/commits, réduit à ce que
+    // le site lit — plus l'adresse de l'auteur et son compte, que le DTO doit ignorer.
+    private const string ReponseCommits = """
+    [
+      {
+        "sha": "6b85ce59b0dc1f68f9b4c66755db55b354749cbf",
+        "commit": {
+          "author": { "name": "drangoht", "email": "quelquun@example.test", "date": "2026-12-13T10:02:14Z" },
+          "message": "Retirer la vignette\n\nLe détail du commit."
+        },
+        "author": { "login": "drangoht", "id": 1 }
+      }
+    ]
+    """;
+
+    [Fact]
+    public async Task GetLatestCommitAsync_DemandeUnSeulCommitDuDepot()
+    {
+        var handler = StubHttpMessageHandler.ReturningJson(ReponseCommits);
+
+        await CreateClient(handler).GetLatestCommitAsync("Algorithme-de-Huffman", CancellationToken.None);
+
+        var requete = handler.Requests.ShouldHaveSingleItem();
+        requete.RequestUri!.AbsolutePath.ShouldBe("/repos/drangoht/Algorithme-de-Huffman/commits");
+        requete.RequestUri.Query.ShouldContain("per_page=1");
+    }
+
+    [Fact]
+    public async Task GetLatestCommitAsync_LitLEmpreinteLAuteurLaDateEtLeMessage()
+    {
+        var client = CreateClient(StubHttpMessageHandler.ReturningJson(ReponseCommits));
+
+        var commit = await client.GetLatestCommitAsync("Algorithme-de-Huffman", CancellationToken.None);
+
+        commit.ShouldNotBeNull();
+        commit.Sha.ShouldBe("6b85ce59b0dc1f68f9b4c66755db55b354749cbf");
+        commit.Author.ShouldBe("drangoht");
+        commit.Date.ShouldBe(new DateTimeOffset(2026, 12, 13, 10, 2, 14, TimeSpan.Zero));
+        commit.Message.ShouldBe("Retirer la vignette\n\nLe détail du commit.");
+    }
+
+    [Fact]
+    public async Task GetLatestCommitAsync_QuandLeDepotEstVide_NeRendRien()
+    {
+        // GitHub répond 409 sur un dépôt sans commit : ce n'est pas une panne.
+        var client = CreateClient(StubHttpMessageHandler.ReturningStatus(HttpStatusCode.Conflict));
+
+        var commit = await client.GetLatestCommitAsync("vide", CancellationToken.None);
+
+        commit.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task GetLatestCommitAsync_QuandLeQuotaEstEpuise_LeSignale()
+    {
+        var client = CreateClient(StubHttpMessageHandler.ReturningStatus(
+            HttpStatusCode.Forbidden,
+            new Dictionary<string, string>(StringComparer.Ordinal) { ["x-ratelimit-remaining"] = "0" }));
+
+        await Should.ThrowAsync<GitHubRateLimitException>(
+            () => client.GetLatestCommitAsync("Algorithme-de-Huffman", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task GetLatestCommitAsync_QuandGitHubEchoue_LeveUneErreurHttp()
+    {
+        var client = CreateClient(StubHttpMessageHandler.ReturningStatus(HttpStatusCode.BadGateway));
+
+        await Should.ThrowAsync<HttpRequestException>(
+            () => client.GetLatestCommitAsync("Algorithme-de-Huffman", CancellationToken.None));
+    }
+
     [Fact]
     public async Task GetPublicRepositoriesAsync_DemandeLaPremierePageAuCompteConfigure()
     {

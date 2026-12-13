@@ -35,6 +35,32 @@ public static class Terminal
     /// <summary>Le <c>utilisateur@hôte</c> de l'invite et de la barre de titre.</summary>
     public static string UserHostOf(string siteName) => $"{User}@{HostOf(siteName)}";
 
+    /// <summary>
+    /// Un commit tel que <c>git log -1</c> l'écrit : empreinte, auteur, date, puis le message
+    /// en retrait de quatre espaces (ADR-0016).
+    /// </summary>
+    public static string GitLogOf(Commit commit)
+    {
+        ArgumentNullException.ThrowIfNull(commit);
+
+        var date = commit.Date;
+        var offset = date.Offset;
+        var zone = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{(offset < TimeSpan.Zero ? '-' : '+')}{Math.Abs(offset.Hours):00}{Math.Abs(offset.Minutes):00}");
+        var message = commit.Message
+            .ReplaceLineEndings("\n")
+            .TrimEnd('\n')
+            .Split('\n')
+            .Select(line => line.Length > 0 ? "    " + line : line);
+
+        return $"commit {commit.Sha}\n"
+            + $"Author: {commit.Author}\n"
+            + $"Date:   {date.ToString("ddd MMM d HH:mm:ss yyyy", CultureInfo.InvariantCulture)} {zone}\n"
+            + "\n"
+            + string.Join('\n', message);
+    }
+
     /// <summary>La largeur où man aligne ses en-têtes : celle d'un terminal de 80 colonnes.</summary>
     public const int ManualWidth = 78;
 

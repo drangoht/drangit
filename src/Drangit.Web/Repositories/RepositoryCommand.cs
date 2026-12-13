@@ -49,6 +49,16 @@ public abstract record RepositoryCommand
     public sealed record NotFound(string Command, string Line) : RepositoryCommand;
 
     /// <summary>
+    /// Un « cd » vers un nom qui ne désigne aucun dépôt, inconnu ou ambigu (ADR-0016).
+    /// </summary>
+    /// <param name="Target">La cible telle que tapée, telle que bash la cite.</param>
+    public sealed record NoSuchDirectory(string Target) : RepositoryCommand
+    {
+        /// <summary>Le nom cherché, sans le « ../ » qui mène chez un voisin.</summary>
+        public string Name => NameOf(Target);
+    }
+
+    /// <summary>
     /// Un « man » dont la page n'existe pas, ou qui n'en demande aucune quand
     /// <paramref name="Topic"/> est vide. Les pages qui existent sont des sorties de l'accueil,
     /// résolues avant le parseur : ce qui arrive ici est ce qu'elles n'ont pas couvert.
@@ -145,25 +155,27 @@ public abstract record RepositoryCommand
         }
 
         // « ../voisin » : depuis un dossier de dépôt, le voisin est un autre dépôt.
-        if (target.StartsWith("../", StringComparison.Ordinal))
-        {
-            target = target[3..];
-        }
+        var name = NameOf(target);
 
-        if (target is "" or "." or "/" or "~" or ".." or "../")
+        if (name is "" or "." or "/" or "~" or ".." or "../")
         {
             return new GoToPage(SitePage.Home);
         }
 
-        if (IsAboutPage(target))
+        if (IsAboutPage(name))
         {
             return new GoToPage(SitePage.About);
         }
 
-        return Designated(target, catalogue) is { } repository
+        // Inconnu ou ambigu, le nom ne désigne aucun dossier : bash le dit (ADR-0016), et la
+        // page propose la recherche que la ligne aurait été.
+        return Designated(name, catalogue) is { } repository
             ? new ChangeDirectory(repository.Slug)
-            : new Filter(new RepositoryFilter { SearchTerm = target });
+            : new NoSuchDirectory(target);
     }
+
+    private static string NameOf(string target) =>
+        target.StartsWith("../", StringComparison.Ordinal) ? target[3..] : target;
 
     /// <summary>
     /// Le dépôt qu'un nom désigne sans ambiguïté : le nom exact, ou le seul qui le contienne.

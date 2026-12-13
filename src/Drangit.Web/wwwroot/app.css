@@ -1003,6 +1003,17 @@ h1.cli__note {
     font-size: 0.9rem;
 }
 
+/* « ls » sans -l : les noms côte à côte, séparés de deux colonnes comme dans un terminal. */
+.ls-names {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 2ch;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.9rem;
+}
+
 .listing__link:hover .listing__name {
     text-decoration: underline;
 }

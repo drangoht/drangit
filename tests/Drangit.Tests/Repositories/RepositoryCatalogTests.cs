@@ -211,4 +211,63 @@ public sealed class RepositoryCatalogTests : IDisposable
             Directory.Delete(_directory, recursive: true);
         }
     }
+
+    private static readonly Commit DernierCommit =
+        new("6b85ce5", "drangoht", new DateTimeOffset(2026, 12, 13, 10, 2, 14, TimeSpan.Zero), "Retirer la vignette");
+
+    [Fact]
+    public async Task GetHistoryAsync_RendLeDernierCommitDuDepot()
+    {
+        var client = FakeGitHubClient.Returning();
+        client.LatestCommits["katas"] = DernierCommit;
+        var catalogue = CreateCatalog(client);
+
+        var historique = await catalogue.GetHistoryAsync(new RepositoryBuilder().WithName("katas").Build(), CancellationToken.None);
+
+        historique.ShouldBeOfType<CommitHistory.Latest>().Commit.ShouldBe(DernierCommit);
+    }
+
+    [Fact]
+    public async Task GetHistoryAsync_NeRedemandePasAGitHubPendantLaDureeDuCache()
+    {
+        // ADR-0016 : une requête par dépôt et par durée de cache, pas une par visite.
+        var client = FakeGitHubClient.Returning();
+        client.LatestCommits["katas"] = DernierCommit;
+        var catalogue = CreateCatalog(client);
+        var depot = new RepositoryBuilder().WithName("katas").Build();
+
+        await catalogue.GetHistoryAsync(depot, CancellationToken.None);
+        await catalogue.GetHistoryAsync(depot, CancellationToken.None);
+
+        client.CommitCallCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task GetHistoryAsync_QuandLeDepotEstVide_LeDitEtLeRetient()
+    {
+        var client = FakeGitHubClient.Returning();
+        var catalogue = CreateCatalog(client);
+        var depot = new RepositoryBuilder().WithName("vide").Build();
+
+        var historique = await catalogue.GetHistoryAsync(depot, CancellationToken.None);
+        await catalogue.GetHistoryAsync(depot, CancellationToken.None);
+
+        historique.ShouldBeOfType<CommitHistory.Empty>();
+        client.CommitCallCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task GetHistoryAsync_QuandGitHubEchoue_NeLevePasEtRedemandeLaFoisSuivante()
+    {
+        // Le reste du dossier s'affiche quand même ; l'échec n'est pas figé dans le cache.
+        var client = FakeGitHubClient.Failing();
+        var catalogue = CreateCatalog(client);
+        var depot = new RepositoryBuilder().WithName("katas").Build();
+
+        var historique = await catalogue.GetHistoryAsync(depot, CancellationToken.None);
+        await catalogue.GetHistoryAsync(depot, CancellationToken.None);
+
+        historique.ShouldBeOfType<CommitHistory.Unavailable>();
+        client.CommitCallCount.ShouldBe(2);
+    }
 }

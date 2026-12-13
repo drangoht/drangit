@@ -67,6 +67,45 @@ public sealed partial class RepositoryCatalog : IRepositoryCatalog, IDisposable
     }
 
     /// <inheritdoc />
+    public async Task<CommitHistory> GetHistoryAsync(Repository repository, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+
+        var key = "history:" + repository.Name.ToUpperInvariant();
+
+        if (_cache.TryGetValue(key, out CommitHistory? cached) && cached is not null)
+        {
+            return cached;
+        }
+
+        try
+        {
+            var commit = await _client.GetLatestCommitAsync(repository.Name, cancellationToken).ConfigureAwait(false);
+            CommitHistory history = commit is null ? new CommitHistory.Empty() : new CommitHistory.Latest(commit);
+
+            // Aussi longtemps que le catalogue : une requête par dépôt et par durée de cache,
+            // pas une par visite (ADR-0016).
+            _cache.Set(key, history, _cacheDuration);
+
+            return history;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (exception is HttpRequestException
+                                              or OperationCanceledException
+                                              or JsonException
+                                              or GitHubRateLimitException)
+        {
+            // Non mis en cache : le prochain passage redemande. Le reste du dossier, lui,
+            // s'affiche quand même.
+            LogHistoryUnavailable(_logger, repository.Name, exception);
+            return new CommitHistory.Unavailable();
+        }
+    }
+
+    /// <inheritdoc />
     public void Dispose() => _refreshGate.Dispose();
 
     private async Task<IReadOnlyList<Repository>> GetOrRefreshAsync(CancellationToken cancellationToken)
@@ -186,6 +225,10 @@ public sealed partial class RepositoryCatalog : IRepositoryCatalog, IDisposable
         Message = "Entrées du fichier éditorial sans dépôt correspondant : {Slugs}. "
                   + "Un « hidden » posé sur l'une d'elles ne masque rien.")]
     private static partial void LogOrphanEditorialEntries(ILogger logger, string slugs);
+
+    [LoggerMessage(EventId = 3005, Level = LogLevel.Warning,
+        Message = "Dernier commit de {Repository} indisponible : git log répond sans historique.")]
+    private static partial void LogHistoryUnavailable(ILogger logger, string repository, Exception exception);
 
     [LoggerMessage(EventId = 3000, Level = LogLevel.Error,
         Message = "Échec de la récupération des dépôts depuis GitHub.")]

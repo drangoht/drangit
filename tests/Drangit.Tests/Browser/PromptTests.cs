@@ -59,6 +59,30 @@ public sealed class PromptTests(BrowserSite site) : IClassFixture<BrowserSite>
     }
 
     [Fact]
+    public async Task DansUnDossier_lsla_EtGitLog_RepondentSurPlace()
+    {
+        // ADR-0016 : après un cd chargé sans recharger, les sorties sont celles du dossier.
+        var page = await site.OpenAsync();
+        await TaperAsync(page, "cd huffman");
+        await Assertions.Expect(page.Locator(".cli__form .cli__cwd")).ToHaveTextAsync("~/repos/Algorithme-de-Huffman");
+        var commandesEnvoyees = new List<string>();
+        page.Request += (_, requete) =>
+        {
+            if (requete.Url.Contains("c=", StringComparison.Ordinal))
+            {
+                commandesEnvoyees.Add(requete.Url);
+            }
+        };
+
+        await TaperAsync(page, "ls -la");
+        await TaperAsync(page, "git log -1");
+
+        await Assertions.Expect(page.Locator(".cli__log")).ToContainTextAsync("drwxr-xr-x");
+        await Assertions.Expect(page.Locator(".cli__log")).ToContainTextAsync("commit 6b85ce59b0dc1f68f9b4c66755db55b354749cbf");
+        commandesEnvoyees.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task UnMotInconnu_RepondSansToucherALAdresse()
     {
         var page = await site.OpenAsync();

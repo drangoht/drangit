@@ -54,6 +54,38 @@ public sealed class TerminalTests
     }
 
     [Fact]
+    public void GitLogOf_EcritLeCommitCommeGitLog()
+    {
+        var commit = new Drangit.Web.Repositories.Commit(
+            "6b85ce59b0dc1f68f9b4c66755db55b354749cbf",
+            "drangoht",
+            new DateTimeOffset(2026, 12, 3, 10, 2, 14, TimeSpan.Zero),
+            "Retirer la vignette\n\nLe détail du commit.");
+
+        var sortie = Terminal.GitLogOf(commit);
+
+        // Le format par défaut de git : l'empreinte, l'auteur, la date sans zéro devant le
+        // jour, puis le message en retrait de quatre espaces.
+        sortie.ShouldBe(
+            "commit 6b85ce59b0dc1f68f9b4c66755db55b354749cbf\n"
+            + "Author: drangoht\n"
+            + "Date:   Thu Dec 3 10:02:14 2026 +0000\n"
+            + "\n"
+            + "    Retirer la vignette\n"
+            + "\n"
+            + "    Le détail du commit.");
+    }
+
+    [Fact]
+    public void GitLogOf_GardeLeDecalageHoraireDeLAuteur()
+    {
+        var commit = new Drangit.Web.Repositories.Commit(
+            "abc", "drangoht", new DateTimeOffset(2026, 12, 13, 11, 2, 14, TimeSpan.FromHours(1)), "x");
+
+        Terminal.GitLogOf(commit).ShouldContain("Date:   Sun Dec 13 11:02:14 2026 +0100");
+    }
+
+    [Fact]
     public void ModeOf_UnDepotOrdinaire_EstUnDossier()
     {
         var depot = new RepositoryBuilder().Build();

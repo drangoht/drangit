@@ -64,6 +64,21 @@ public sealed class DonneesPriveesTests
             $"Le DTO ne doit pas capter {string.Join(", ", membresSuspects)} depuis la réponse GitHub.");
     }
 
+    [Theory]
+    [InlineData("Drangit.Web.Repositories.GitHub.GitHubCommitDto")]
+    [InlineData("Drangit.Web.Repositories.GitHub.GitHubCommitDetailsDto")]
+    [InlineData("Drangit.Web.Repositories.GitHub.GitHubCommitAuthorDto")]
+    public void LesDtoDuDernierCommitNeDeserialisentNiAdresseNiCompte(string nomDuType)
+    {
+        // ADR-0016 : de l'auteur, seul le nom franchit la couche anti-corruption.
+        var dto = typeof(GitHubClient).Assembly.GetType(nomDuType, throwOnError: true)!;
+
+        var membresSuspects = MembresSuspectsDe(dto);
+
+        membresSuspects.ShouldBeEmpty(string.Join(", ", membresSuspects));
+        dto.GetProperty("Login").ShouldBeNull();
+    }
+
     [Fact]
     public void AucunTypePublicDuNamespaceRepositoriesNExposeDeDonneeDeCompte()
     {

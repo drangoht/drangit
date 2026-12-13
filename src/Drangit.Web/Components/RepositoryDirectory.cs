@@ -4,6 +4,20 @@ using Drangit.Web.Repositories;
 
 namespace Drangit.Web.Components;
 
+/// <summary>Les options de <c>ls</c> qu'un dossier de dépôt comprend (ADR-0016).</summary>
+[Flags]
+public enum LsOptions
+{
+    /// <summary><c>ls</c> : les noms visibles, côte à côte.</summary>
+    None = 0,
+
+    /// <summary><c>-a</c> : les fichiers cachés aussi, « . » et « .. » compris.</summary>
+    All = 1,
+
+    /// <summary><c>-l</c> : une ligne par entrée, droits, taille et date compris.</summary>
+    LongFormat = 2,
+}
+
 /// <summary>Nature d'une entrée de dossier, telle que la première lettre des droits la dit.</summary>
 public enum DirectoryEntryKind
 {

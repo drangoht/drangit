@@ -198,6 +198,7 @@ Circuler
   open &lt;dépôt&gt;         ouvre la fiche d'un dépôt
   cd &lt;dépôt&gt;           entre dans le dossier d'un dépôt
   cat README.md  tree  lit le dossier où l'on est
+  ls -la  git log -1   ses fichiers cachés, son dernier commit
   open .               ouvre la fiche du dépôt où l'on est
   cd about             va sur la page À propos
   cd /                 retour à l'accueil
@@ -421,7 +422,8 @@ SYNOPSIS
 
 DESCRIPTION
        Lister les dépôts publics du compte. Dans le dossier d'un dépôt (voir
-       cd(1)), ls sans option liste ses fichiers.
+       cd(1)), ls sans option écrit les noms de ses fichiers ; -a y ajoute
+       les fichiers cachés, -l les écrit en format long, -la fait les deux.
 
        ll et dir sont des alias de ls -l. Tout mot qui n'est pas une option
        est un terme de recherche, comme avec find(1).
@@ -470,7 +472,7 @@ SYNOPSIS
 DESCRIPTION
        Entrer dans le dossier du dépôt DOSSIER, où ls(1), cat(1) et tree(1)
        lisent ses fichiers. Une partie du nom suffit quand elle ne désigne
-       qu'un dépôt ; sinon, cd le cherche.
+       qu'un dépôt ; sinon, cd échoue et propose la recherche.
 
        cd sans DOSSIER, ou avec .., ~ ou /, revient à ~/repos. Depuis le
        dossier d'un dépôt, cd ../AUTRE entre dans son voisin.
@@ -671,5 +673,14 @@ Documentation complète : man man</value>
 Directory: /home/{0}               Shell: /bin/bash
 No mail.
 Plan:</value>
+  </data>
+  <data name="GitLog.NotARepository" xml:space="preserve">
+    <value>fatal: ni ceci ni aucun de ses répertoires parents n'est un dépôt git : .git</value>
+  </data>
+  <data name="GitLog.NoCommits" xml:space="preserve">
+    <value>fatal: mauvaise révision par défaut 'HEAD'</value>
+  </data>
+  <data name="GitLog.Unavailable" xml:space="preserve">
+    <value>fatal: impossible de lire l'historique sur GitHub pour le moment ; réessayez plus tard</value>
   </data>
 </root>

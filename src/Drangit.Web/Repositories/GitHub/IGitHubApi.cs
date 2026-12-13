@@ -36,4 +36,21 @@ internal interface IGitHubApi
         int page,
         [Header("Authorization")] string? authorization,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Appelle <c>GET /repos/{login}/{repository}/commits</c>, du plus récent au plus ancien.
+    /// </summary>
+    /// <param name="login">Compte propriétaire du dépôt.</param>
+    /// <param name="repository">Nom du dépôt.</param>
+    /// <param name="perPage">Nombre de commits demandés.</param>
+    /// <param name="authorization">En-tête d'autorisation complet, ou <c>null</c>.</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    [Get("/repos/{login}/{repository}/commits")]
+    [Headers("Accept: application/vnd.github+json", "X-GitHub-Api-Version: 2022-11-28")]
+    Task<IReadOnlyList<GitHubCommitDto>> GetCommitsAsync(
+        string login,
+        string repository,
+        [AliasAs("per_page")] int perPage,
+        [Header("Authorization")] string? authorization,
+        CancellationToken cancellationToken);
 }

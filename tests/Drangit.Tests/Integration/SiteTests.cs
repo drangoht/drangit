@@ -350,6 +350,32 @@ public sealed class SiteTests : IClassFixture<SiteFactoryFixture>
     }
 
     [Fact]
+    public async Task Prompt_cdVersUnNomInconnu_EchoueCommeBashSansQuitterLaPage()
+    {
+        using var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?c=" + Uri.EscapeDataString("cd emacs"), UriKind.Relative), CancellationToken.None);
+
+        // ADR-0016 : une réponse sur place, comme une commande introuvable.
+        reponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var html = await reponse.Content.ReadAsStringAsync(CancellationToken.None);
+
+        html.ShouldContain("bash: cd: emacs: No such file or directory");
+        html.ShouldNotContain(">find emacs</a>");
+    }
+
+    [Fact]
+    public async Task Prompt_cdVersUnNomAmbigu_SuggereLaRecherche()
+    {
+        // « g » est dans le nom des deux dépôts du faux catalogue : il n'en désigne aucun.
+        var html = await CreateClient().GetStringAsync(
+            "/en/?c=" + Uri.EscapeDataString("cd g"), CancellationToken.None);
+
+        html.ShouldContain("bash: cd: g: No such file or directory");
+        html.ShouldContain(">find g</a>");
+    }
+
+    [Fact]
     public async Task Accueil_DansLeDossierDUnDepot_ListeSesFichiers()
     {
         var html = await CreateClient().GetStringAsync("/en/?cwd=algorithme-de-huffman", CancellationToken.None);
@@ -361,6 +387,100 @@ public sealed class SiteTests : IClassFixture<SiteFactoryFixture>
         html.ShouldContain("-&gt; https://huffman.example/");
         // Le formulaire renvoie le dossier courant : la commande suivante s'y lit.
         html.ShouldContain("name=\"cwd\" value=\"algorithme-de-huffman\"");
+    }
+
+    [Fact]
+    public async Task Accueil_DansUnDossier_lsNEcritQueLesNomsVisibles()
+    {
+        var html = await CreateClient().GetStringAsync("/en/?cwd=algorithme-de-huffman", CancellationToken.None);
+
+        // ADR-0016 : ce qu'on voit en entrant est « ls », pas « ls -la » : les noms, en
+        // colonnes, sans fichiers cachés ni droits.
+        var ecran = ScreenfulOf(html);
+        ecran.ShouldMatch(@"\$</span>\s*ls\s*</p>");
+        ecran.ShouldContain("class=\"ls-names\"");
+        ecran.ShouldContain(">README.md<");
+        ecran.ShouldNotContain(">.git<");
+        ecran.ShouldNotContain("-rw-r--r--");
+    }
+
+    [Theory]
+    [InlineData("ls -l", "-rw-r--r--", ">.git<")]
+    [InlineData("ls -a", ">.git<", "-rw-r--r--")]
+    public async Task Prompt_DansUnDossier_LesOptionsDelsChangentLaSortie(string commande, string attendu, string absent)
+    {
+        var html = await CreateClient().GetStringAsync(
+            "/en/?cwd=algorithme-de-huffman&c=" + Uri.EscapeDataString(commande), CancellationToken.None);
+
+        var sortie = OutputOf(html, commande);
+        sortie.ShouldContain(attendu);
+        sortie.ShouldNotContain(absent);
+    }
+
+    [Theory]
+    [InlineData("ls -la")]
+    [InlineData("ls -al")]
+    public async Task Prompt_DansUnDossier_lsla_MontreToutEnFormatLong(string commande)
+    {
+        var html = await CreateClient().GetStringAsync(
+            "/en/?cwd=algorithme-de-huffman&c=" + Uri.EscapeDataString(commande), CancellationToken.None);
+
+        var sortie = OutputOf(html, commande);
+        sortie.ShouldContain(">.git<");
+        sortie.ShouldContain("drwxr-xr-x");
+        sortie.ShouldContain("total ");
+    }
+
+    [Fact]
+    public async Task Prompt_DansUnDossier_gitLog1_EcritLeDernierCommit()
+    {
+        var html = await CreateClient().GetStringAsync(
+            "/en/?cwd=algorithme-de-huffman&c=" + Uri.EscapeDataString("git log -1"), CancellationToken.None);
+
+        // ADR-0016 : le vrai dernier commit, demandé à GitHub et mis en cache.
+        var sortie = OutputOf(html, "git log -1");
+        sortie.ShouldContain("commit 6b85ce59b0dc1f68f9b4c66755db55b354749cbf");
+        sortie.ShouldContain("Author: drangoht");
+        sortie.ShouldContain("    Coder l&#x27;arbre de Huffman");
+    }
+
+    [Fact]
+    public async Task Prompt_DansUnDepotSansCommit_gitLog1_LeDit()
+    {
+        var html = await CreateClient().GetStringAsync(
+            "/en/?cwd=asm-gameboy-firstprog&c=" + Uri.EscapeDataString("git log -1"), CancellationToken.None);
+
+        OutputOf(html, "git log -1").ShouldContain("fatal: bad default revision &#x27;HEAD&#x27;");
+    }
+
+    [Fact]
+    public async Task Prompt_HorsDUnDepot_gitLog1_NEstPasUnDepotGit()
+    {
+        var html = await CreateClient().GetStringAsync(
+            "/en/?c=" + Uri.EscapeDataString("git log -1"), CancellationToken.None);
+
+        OutputOf(html, "git log -1").ShouldContain("fatal: not a git repository (or any of the parent directories): .git");
+    }
+
+    /// <summary>Le bloc « .cli__screenful » : ce que la commande en cours a écrit.</summary>
+    private static string ScreenfulOf(string html)
+    {
+        var debut = html.IndexOf("class=\"cli__screenful\"", StringComparison.Ordinal);
+        var fin = html.IndexOf("class=\"cli__outputs\"", StringComparison.Ordinal);
+        debut.ShouldBeGreaterThan(-1);
+
+        return fin > debut ? html[debut..fin] : html[debut..];
+    }
+
+    /// <summary>Le bloc de sortie d'une commande, qui doit être affiché.</summary>
+    private static string OutputOf(string html, string commande)
+    {
+        var marque = "data-output=\"" + commande + "\">";
+        var debut = html.IndexOf(marque, StringComparison.Ordinal);
+        debut.ShouldBeGreaterThan(-1, $"la sortie « {commande} » n'est pas affichée");
+        var fin = html.IndexOf("data-output=", debut + marque.Length, StringComparison.Ordinal);
+
+        return fin > debut ? html[debut..fin] : html[debut..];
     }
 
     [Fact]

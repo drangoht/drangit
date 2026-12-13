@@ -56,6 +56,13 @@ internal sealed class SiteFactory : WebApplicationFactory<Program>
     /// </remarks>
     public bool ServesStaticFiles { get; init; }
 
+    /// <summary>Le dernier commit du dépôt d'exemple, que « git log -1 » écrit.</summary>
+    public static readonly Commit SampleCommit = new(
+        "6b85ce59b0dc1f68f9b4c66755db55b354749cbf",
+        "drangoht",
+        new DateTimeOffset(2026, 12, 13, 10, 2, 14, TimeSpan.Zero),
+        "Coder l'arbre de Huffman");
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -84,7 +91,14 @@ internal sealed class SiteFactory : WebApplicationFactory<Program>
             // Aucun appel réseau ne doit partir d'une suite de tests.
             services.RemoveAll<IGitHubClient>();
             services.AddSingleton<IGitHubClient>(_ =>
-                FakeGitHubClient.Returning(SampleRepository, ArchivedRepository));
+            {
+                var client = FakeGitHubClient.Returning(SampleRepository, ArchivedRepository);
+
+                // Le dépôt archivé n'a aucun commit : git log y répond comme sur un dépôt vide.
+                client.LatestCommits[SampleRepository.Name] = SampleCommit;
+
+                return client;
+            });
         });
     }
 

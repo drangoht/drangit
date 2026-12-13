@@ -59,16 +59,17 @@
                 @* La sortie de la commande en cours : c'est ce bloc, et lui seul, que le
                    prompt rapporte et empile quand on lui demande autre chose. *@
                 <div class="cli__screenful">
-                @if (_notFound is { } notFound)
+                @if (_failure is { } failure)
                 {
-                    @* La réponse de bash à un mot qu'il ne connaît pas, et, comme le paquet
-                       command-not-found de Debian, la piste à suivre quand il y en a une : la
-                       recherche que la ligne aurait été (ADR-0013). *@
+                    @* La réponse de bash à un mot qu'il ne connaît pas ou à un « cd » qui ne
+                       mène nulle part, et, comme le paquet command-not-found de Debian, la
+                       piste à suivre quand il y en a une : la recherche que la ligne aurait
+                       été (ADR-0013, ADR-0016). *@
                     <p class="cli__line" aria-hidden="true">
-                        <span class="cli__prompt"><PromptText WorkingDirectory="@WorkingDirectory" /></span> @notFound.Line
+                        <span class="cli__prompt"><PromptText WorkingDirectory="@WorkingDirectory" /></span> @Command
                     </p>
 
-                    <pre class="cli__error" role="status">@string.Format(CultureInfo.InvariantCulture, T["Terminal.CommandNotFound"].Value, notFound.Command)</pre>
+                    <pre class="cli__error" role="status">@failure.Message</pre>
 
                     @if (_suggestionCount > 0)
                     {
@@ -76,7 +77,7 @@
                             # @(_suggestionCount == 1
                                 ? T["Terminal.NotFoundHintOne"].Value
                                 : string.Format(CultureInfo.CurrentCulture, T["Terminal.NotFoundHint"].Value, _suggestionCount))
-                            <a href="@PathOf(_suggestion)">find @notFound.Line</a>
+                            <a href="@PathOf(_suggestion)">find @_suggestion.SearchTerm</a>
                         </p>
                     }
                 }
@@ -95,9 +96,10 @@
                 else if (_directory is { } directory)
                 {
                     @* Dans le dossier d'un dépôt, l'écran montre ce qu'il contient, comme
-                       l'accueil montre la liste des dépôts (ADR-0012). *@
+                       l'accueil montre la liste des dépôts (ADR-0012) : les noms seuls, comme
+                       « ls » les écrit ; « ls -la » et les autres sont des sorties (ADR-0016). *@
                     <p class="cli__line" aria-hidden="true">
-                        <span class="cli__prompt"><PromptText WorkingDirectory="@WorkingDirectory" /></span> ls -la
+                        <span class="cli__prompt"><PromptText WorkingDirectory="@WorkingDirectory" /></span> ls
                     </p>
 
                     <DirectoryListing Repository="directory" />
@@ -219,6 +221,9 @@
                     <div data-output="hostname" hidden="@Hidden("hostname")"><pre>@Host</pre></div>
                     <div data-output="pwd" hidden="@Hidden("pwd")"><pre>@($"/home/{Terminal.User}/{WorkingDirectory[2..]}")</pre></div>
                     <div data-output="date" hidden="@Hidden("date")"><pre>@_now.ToString(T["Terminal.DateFormat"].Value, CultureInfo.CurrentCulture)</pre></div>
+                    @* Hors d'un dépôt, git répond qu'on n'est pas dans un dépôt ; dans un
+                       dossier, il écrit le vrai dernier commit (ADR-0016). *@
+                    <div data-output="git log -1" hidden="@Hidden("git log -1")"><pre>@GitLog</pre></div>
                     <div data-output="uptime" hidden="@Hidden("uptime")"><pre>@Terminal.UptimeOf(_since, _now)</pre></div>
                     @* Les fichiers du dossier courant, quand on est dans celui d'un dépôt. Leur nom
                        de sortie est en minuscules : la ligne tapée l'est avant d'être comparée. *@
@@ -226,6 +231,10 @@
                     {
                         <div data-output="cat readme.md" hidden="@Hidden("cat readme.md")"><pre>@RepositoryDirectory.ReadmeOf(current, CultureInfo.CurrentUICulture)</pre></div>
                         <div data-output="cat .git/config" hidden="@Hidden("cat .git/config")"><pre>@RepositoryDirectory.GitConfigOf(current)</pre></div>
+                        @foreach (var (command, options) in LsVariants)
+                        {
+                            <div data-output="@command" hidden="@Hidden(command)"><DirectoryListing Repository="current" Options="options" /></div>
+                        }
                         <div data-output="tree" hidden="@Hidden("tree")"><pre>@RepositoryDirectory.TreeOf(current, CultureInfo.CurrentUICulture)</pre></div>
                         @if (RepositoryDirectory.LicenseOf(current) is { } license)
                         {
@@ -354,6 +363,7 @@
         "help", "whoami", "stats", "topics", "langs", "cache",
         "uname", "hostname", "pwd", "date", "uptime", "neofetch", "cat /etc/os-release",
         "eggs", "sudo", "matrix", "coffee", "vim", "exit", "apt", "apt moo",
+        "git log -1",
     ];
 
     /// <summary>
@@ -397,8 +407,22 @@
         }
     }
 
+    /// <summary>Les options de « ls » qu'un dossier comprend, chacune une sortie (ADR-0016).</summary>
+    private static readonly (string Command, LsOptions Options)[] LsVariants =
+    [
+        ("ls -a", LsOptions.All),
+        ("ls -l", LsOptions.LongFormat),
+        ("ls -la", LsOptions.All | LsOptions.LongFormat),
+        ("ls -al", LsOptions.All | LsOptions.LongFormat),
+    ];
+
     private static IEnumerable<string> DirectoryOutputsOf(Repository directory)
     {
+        foreach (var (command, _) in LsVariants)
+        {
+            yield return command;
+        }
+
         yield return "cat readme.md";
         yield return "cat .git/config";
         yield return "tree";
@@ -449,16 +473,34 @@
     private static readonly string[] Examples =
         ["help", "ls --demo", "ls --topic=unity", "find huffman", "stats", "topics", "whoami", "eggs"];
 
+    /// <summary>Le dernier commit du dépôt dont on est dans le dossier, s'il y en a un.</summary>
+    private CommitHistory? _history;
+
+    /// <summary>Ce que « git log -1 » écrit, selon le dossier et ce que GitHub a répondu.</summary>
+    private string GitLog => _history switch
+    {
+        CommitHistory.Latest latest => Terminal.GitLogOf(latest.Commit),
+        CommitHistory.Empty => T["GitLog.NoCommits"].Value,
+        CommitHistory.Unavailable => T["GitLog.Unavailable"].Value,
+        _ => T["GitLog.NotARepository"].Value,
+    };
+
     /// <summary>Sortie demandée au prompt, quand la commande en désigne une.</summary>
     private string? _output;
 
-    /// <summary>La commande introuvable qu'on vient de taper, s'il y en a une (ADR-0013).</summary>
-    private RepositoryCommand.NotFound? _notFound;
+    /// <summary>
+    /// La réponse de bash à la ligne qu'on vient de taper, quand elle échoue : commande
+    /// introuvable (ADR-0013) ou dossier absent (ADR-0016).
+    /// </summary>
+    private ShellFailure? _failure;
+
+    /// <summary>Ce que bash répond à une ligne qui échoue.</summary>
+    private sealed record ShellFailure(string Message);
 
     /// <summary>Le « man » qu'aucune page n'a couvert, s'il y en a un.</summary>
     private RepositoryCommand.MissingManual? _missingManual;
 
-    /// <summary>La recherche que la ligne introuvable aurait été, et ce qu'elle trouve.</summary>
+    /// <summary>La recherche que la ligne en échec aurait été, et ce qu'elle trouve.</summary>
     private RepositoryFilter _suggestion = RepositoryFilter.Empty;
 
     private int _suggestionCount;
@@ -549,6 +591,9 @@
                 Navigation.NavigateTo(".");
                 return;
             }
+
+            // Seul un dossier ouvert demande son historique à GitHub, jamais la liste (ADR-0016).
+            _history = await Catalog.GetHistoryAsync(_directory, HttpContext?.RequestAborted ?? CancellationToken.None);
         }
 
         // Une commande saisie ne reste jamais dans l'adresse : elle est traduite en la même
@@ -570,9 +615,15 @@
                 switch (command)
                 {
                     case RepositoryCommand.NotFound notFound:
-                        _notFound = notFound;
-                        _suggestion = new RepositoryFilter { SearchTerm = notFound.Line };
-                        _suggestionCount = _suggestion.Apply(_allRepositories).Count;
+                        Fail(
+                            string.Format(CultureInfo.InvariantCulture, T["Terminal.CommandNotFound"].Value, notFound.Command),
+                            notFound.Line);
+                        break;
+
+                    case RepositoryCommand.NoSuchDirectory missing:
+                        Fail(
+                            string.Format(CultureInfo.InvariantCulture, T["NotFound.NoSuchFile"].Value, missing.Target),
+                            missing.Name);
                         break;
 
                     case RepositoryCommand.MissingManual missing:
@@ -596,6 +647,14 @@
         };
 
         _visibleRepositories = _filter.Apply(_allRepositories);
+    }
+
+    /// <summary>Retient la réponse de bash, et la recherche que la ligne aurait été.</summary>
+    private void Fail(string message, string searchTerm)
+    {
+        _failure = new ShellFailure(message);
+        _suggestion = new RepositoryFilter { SearchTerm = searchTerm };
+        _suggestionCount = _suggestion.Apply(_allRepositories).Count;
     }
 
     /// <summary>Adresse relative où mène une commande, préfixe de langue compris par la base.</summary>
