@@ -934,6 +934,13 @@ h1.cli__note {
     font-weight: 400;
 }
 
+/* La réponse de bash à un mot inconnu : une sortie comme une autre, bash ne colore pas ses
+   erreurs. */
+.cli__error {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
 /* La première ligne de « ls -la ». */
 .cli__total {
     margin: 0;

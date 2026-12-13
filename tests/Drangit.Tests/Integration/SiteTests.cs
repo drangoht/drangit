@@ -176,20 +176,62 @@ public sealed class SiteTests : IClassFixture<SiteFactoryFixture>
         // La condition posée par l'ADR 0008 : sans JavaScript, taper la commande et cliquer
         // le critère aboutissent à la même adresse, partageable.
         var reponse = await CreateClient().GetAsync(
-            new Uri("/en/?c=--topic%3Dalgorithms", UriKind.Relative), CancellationToken.None);
+            new Uri("/en/?c=ls%20--topic%3Dalgorithms", UriKind.Relative), CancellationToken.None);
 
         reponse.StatusCode.ShouldBe(HttpStatusCode.Found);
         reponse.Headers.Location!.PathAndQuery.ShouldBe("/en/?topic=algorithms");
     }
 
     [Fact]
-    public async Task Prompt_UneRechercheLibre_DevientLeCritereDeRecherche()
+    public async Task Prompt_find_DevientLeCritereDeRecherche()
     {
         var reponse = await CreateClient().GetAsync(
-            new Uri("/en/?c=huffman", UriKind.Relative), CancellationToken.None);
+            new Uri("/en/?c=find%20huffman", UriKind.Relative), CancellationToken.None);
 
         reponse.StatusCode.ShouldBe(HttpStatusCode.Found);
         reponse.Headers.Location!.PathAndQuery.ShouldBe("/en/?q=huffman");
+    }
+
+    [Fact]
+    public async Task Prompt_UnMotInconnu_RepondCommandNotFoundSurPlace()
+    {
+        var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?c=emacs", UriKind.Relative), CancellationToken.None);
+
+        // ADR-0013 : une réponse, pas une adresse — rien à rediriger.
+        reponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var html = await reponse.Content.ReadAsStringAsync(CancellationToken.None);
+
+        html.ShouldContain("bash: emacs: command not found");
+        html.ShouldNotContain("class=\"listing\"");
+    }
+
+    [Fact]
+    public async Task Prompt_UnMotInconnu_EnFrancais_ParleCommeBashEnFrancais()
+    {
+        var html = await CreateClient().GetStringAsync("/fr/?c=emacs", CancellationToken.None);
+
+        html.ShouldContain("bash: emacs : commande introuvable");
+    }
+
+    [Fact]
+    public async Task Prompt_UnMotInconnuQuiTrouveDesDepots_SuggereLaRecherche()
+    {
+        var html = await CreateClient().GetStringAsync("/en/?c=huffman", CancellationToken.None);
+
+        // La recherche implicite d'avant n'est pas perdue : elle est nommée, et à un clic.
+        html.ShouldContain("bash: huffman: command not found");
+        html.ShouldContain("href=\".?q=huffman\"");
+        html.ShouldContain(">find huffman</a>");
+    }
+
+    [Fact]
+    public async Task Prompt_UnMotInconnuQuiNeTrouveRien_NeSuggereRien()
+    {
+        var html = await CreateClient().GetStringAsync("/en/?c=emacs", CancellationToken.None);
+
+        html.ShouldNotContain(">find emacs</a>");
     }
 
     [Fact]

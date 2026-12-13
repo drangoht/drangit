@@ -416,4 +416,13 @@ Stars: {4}</value>
   <data name="Terminal.ReverseSearchFailed" xml:space="preserve">
     <value>(failed reverse-i-search)`{0}': </value>
   </data>
+  <data name="Terminal.CommandNotFound" xml:space="preserve">
+    <value>bash: {0}: command not found</value>
+  </data>
+  <data name="Terminal.NotFoundHint" xml:space="preserve">
+    <value>{0} repositories match:</value>
+  </data>
+  <data name="Terminal.NotFoundHintOne" xml:space="preserve">
+    <value>1 repository matches:</value>
+  </data>
 </root>

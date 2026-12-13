@@ -15,10 +15,10 @@ public enum SitePage
 /// </summary>
 /// <remarks>
 /// <para>
-/// Le prompt double la barre de filtres, il ne la remplace pas (ADR 0008) : chaque commande
-/// aboutit à une page que le visiteur aurait pu atteindre en cliquant. D'où trois issues
-/// seulement — filtrer la liste, ouvrir une fiche, changer de page — et aucune notion
-/// d'erreur : ce qui n'est pas une commande connue est ce qu'on cherche.
+/// Chaque commande aboutit à une page que le visiteur aurait pu atteindre en cliquant (ADR
+/// 0008) : filtrer la liste, ouvrir une fiche, changer de page ou de dossier. Ce qui n'est pas
+/// une commande est introuvable, comme dans bash (ADR 0013) — et la ligne reste disponible
+/// pour suggérer la recherche qu'elle aurait été.
 /// </para>
 /// <para>
 /// Le type ne connaît aucune adresse. Le préfixe de langue vit dans le chemin (ADR 0006) et
@@ -42,6 +42,11 @@ public abstract record RepositoryCommand
 
     /// <summary>Entrer dans le dossier virtuel d'un dépôt, ou le lister quand on y est (ADR-0012).</summary>
     public sealed record ChangeDirectory(RepositorySlug Slug) : RepositoryCommand;
+
+    /// <summary>Une ligne dont le premier mot n'est pas une commande (ADR-0013).</summary>
+    /// <param name="Command">Le mot introuvable, tel que bash le cite.</param>
+    /// <param name="Line">La ligne entière, telle qu'une recherche la reprendrait.</param>
+    public sealed record NotFound(string Command, string Line) : RepositoryCommand;
 
     /// <summary>
     /// Lit une ligne saisie depuis <c>~/repos</c> et en déduit ce qu'elle demande.
@@ -84,7 +89,8 @@ public abstract record RepositoryCommand
             "find" or "search" => new Filter(new RepositoryFilter { SearchTerm = Join(arguments) }),
             "open" or "xdg-open" or "cat" => OpenTarget(arguments, catalogue, workingDirectory),
             "cd" => ChangeDirectoryTo(Join(arguments), catalogue, workingDirectory),
-            _ => new Filter(ToFilter(tokens)),
+            "clear" => new GoToPage(SitePage.Home),
+            _ => new NotFound(verb, Join(tokens)),
         };
     }
 
