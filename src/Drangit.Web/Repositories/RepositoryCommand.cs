@@ -32,7 +32,11 @@ public abstract record RepositoryCommand
     }
 
     /// <summary>Filtrer la liste des dépôts.</summary>
-    public sealed record Filter(RepositoryFilter Value) : RepositoryCommand;
+    public sealed record Filter(RepositoryFilter Value) : RepositoryCommand
+    {
+        /// <summary>Ce que les tubes font de la liste filtrée (ADR-0017).</summary>
+        public ListingPipe Pipe { get; init; } = ListingPipe.None;
+    }
 
     /// <summary>Ouvrir la fiche d'un dépôt désigné sans ambiguïté.</summary>
     public sealed record Open(RepositorySlug Slug) : RepositoryCommand;
@@ -57,6 +61,12 @@ public abstract record RepositoryCommand
         /// <summary>Le nom cherché, sans le « ../ » qui mène chez un voisin.</summary>
         public string Name => NameOf(Target);
     }
+
+    /// <summary>
+    /// Un étage de tube connu, mais sous une forme que la liste ne sait pas rendre (ADR-0017).
+    /// </summary>
+    /// <param name="Stage">L'étage tel que tapé.</param>
+    public sealed record UnsupportedPipe(string Stage) : RepositoryCommand;
 
     /// <summary>
     /// Un « man » dont la page n'existe pas, ou qui n'en demande aucune quand
@@ -89,6 +99,17 @@ public abstract record RepositoryCommand
     {
         ArgumentNullException.ThrowIfNull(catalogue);
 
+        var stages = SplitPipeline(line);
+        var command = ParseSimple(stages[0], catalogue, workingDirectory);
+
+        // Seule la liste des dépôts se passe à un tube (ADR-0017) ; une introuvable le reste.
+        return stages.Count > 1 && command is Filter filter
+            ? Piped(filter, stages.Skip(1), line ?? string.Empty)
+            : command;
+    }
+
+    private static RepositoryCommand ParseSimple(string line, IReadOnlyList<Repository> catalogue, RepositorySlug? workingDirectory)
+    {
         var tokens = Tokenize(line);
 
         if (tokens.Count == 0)
@@ -111,6 +132,93 @@ public abstract record RepositoryCommand
             "man" => new MissingManual(arguments.Count > 0 ? Join(arguments) : null),
             _ => new NotFound(verb, Join(tokens)),
         };
+    }
+
+    /// <summary>
+    /// Ajoute les étages à la liste : un terme pour grep, un ordre, une coupe, un compte.
+    /// </summary>
+    /// <remarks>
+    /// L'ordre des étages est ramené à grep, sort, head, wc : l'adresse ne garde pas de suite
+    /// d'étages, pour un cas qu'on ne tape presque jamais (ADR-0017).
+    /// </remarks>
+    private static RepositoryCommand Piped(Filter filter, IEnumerable<string> stages, string line)
+    {
+        var criteria = filter.Value;
+        var pipe = filter.Pipe;
+
+        foreach (var stage in stages)
+        {
+            var tokens = Tokenize(stage);
+            var text = stage.Trim();
+
+            if (tokens.Count == 0)
+            {
+                return new UnsupportedPipe(text);
+            }
+
+            var arguments = tokens.Skip(1).ToList();
+
+            switch (tokens[0].ToLowerInvariant())
+            {
+                case "grep" when TermOf(arguments) is { } term:
+                    criteria = criteria with
+                    {
+                        SearchTerm = string.IsNullOrWhiteSpace(criteria.SearchTerm) ? term : criteria.SearchTerm + " " + term,
+                    };
+                    break;
+
+                case "sort" when arguments is [] or ["-r"]:
+                    pipe = pipe with { Order = arguments.Count == 0 ? ListingOrder.Name : ListingOrder.NameDescending };
+                    break;
+
+                case "head" when HeadOf(arguments) is { } head:
+                    pipe = pipe with { Head = head };
+                    break;
+
+                case "wc" when arguments is ["-l"]:
+                    pipe = pipe with { CountLines = true };
+                    break;
+
+                case "grep" or "sort" or "head" or "wc":
+                    return new UnsupportedPipe(text);
+
+                default:
+                    return new NotFound(tokens[0], Join(Tokenize(line)));
+            }
+        }
+
+        return new Filter(criteria) { Pipe = pipe };
+    }
+
+    /// <summary>Le motif de grep, entre guillemets s'il en avait ; « -i » est implicite.</summary>
+    private static string? TermOf(List<string> arguments)
+    {
+        var words = arguments.Where(argument => argument != "-i").ToList();
+
+        if (words is not [var word] || word.StartsWith('-'))
+        {
+            return null;
+        }
+
+        return word.Contains(' ', StringComparison.Ordinal) ? "\"" + word + "\"" : word;
+    }
+
+    /// <summary>Le nombre de lignes de head : « head », « head -n N », « head -nN », « head -N ».</summary>
+    private static int? HeadOf(List<string> arguments)
+    {
+        var count = arguments switch
+        {
+            [] => ListingPipe.DefaultHead.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["-n", var value] => value,
+            [var flag] when flag.StartsWith("-n", StringComparison.Ordinal) => flag[2..],
+            [var flag] when flag.StartsWith('-') => flag[1..],
+            _ => null,
+        };
+
+        return int.TryParse(count, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var lines)
+            && lines > 0
+                ? lines
+                : null;
     }
 
     /// <summary>
@@ -299,6 +407,36 @@ public abstract record RepositoryCommand
         Flush(tokens, current);
 
         return tokens;
+    }
+
+    /// <summary>Coupe la ligne aux « | » qui ne sont pas entre guillemets.</summary>
+    private static List<string> SplitPipeline(string? line)
+    {
+        var stages = new List<string>();
+        var current = new System.Text.StringBuilder();
+        var quoted = false;
+
+        foreach (var character in line ?? string.Empty)
+        {
+            if (character == '"')
+            {
+                quoted = !quoted;
+            }
+
+            if (character == '|' && !quoted)
+            {
+                stages.Add(current.ToString());
+                current.Clear();
+            }
+            else
+            {
+                current.Append(character);
+            }
+        }
+
+        stages.Add(current.ToString());
+
+        return stages;
     }
 
     private static void Flush(List<string> tokens, System.Text.StringBuilder current)

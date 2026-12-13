@@ -183,6 +183,60 @@ public sealed class SiteTests : IClassFixture<SiteFactoryFixture>
     }
 
     [Fact]
+    public async Task Prompt_UnTube_DevientUneAdressePartageable()
+    {
+        // ADR-0017 : sort, head et wc vivent dans l'adresse, comme les autres critères.
+        var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?c=" + Uri.EscapeDataString("ls | grep huffman | sort -r | head -n 1 | wc -l"), UriKind.Relative),
+            CancellationToken.None);
+
+        reponse.StatusCode.ShouldBe(HttpStatusCode.Found);
+        reponse.Headers.Location!.PathAndQuery.ShouldBe("/en/?q=huffman&sort=name-r&head=1&wc=l");
+    }
+
+    [Fact]
+    public async Task Accueil_TrieEtCoupe_NEcritQueLeDebutDeLaListeTriee()
+    {
+        var html = await CreateClient().GetStringAsync("/en/?sort=name-r&head=1", CancellationToken.None);
+
+        var ecran = ScreenfulOf(html);
+        ecran.ShouldContain("ls -l | sort -r | head -n 1");
+        ecran.ShouldContain("ASM-Gameboy-FirstProg");
+        ecran.ShouldNotContain("Algorithme-de-Huffman");
+    }
+
+    [Fact]
+    public async Task Accueil_wcl_EcritLeNombreDeLignes()
+    {
+        var html = await CreateClient().GetStringAsync("/en/?wc=l", CancellationToken.None);
+
+        var ecran = ScreenfulOf(html);
+        ecran.ShouldContain("ls -l | wc -l");
+        ecran.ShouldContain("<pre class=\"cli__count\">2</pre>");
+        ecran.ShouldNotContain("Algorithme-de-Huffman");
+    }
+
+    [Fact]
+    public async Task Prompt_UnTubeNonPrisEnCharge_LeDitSansQuitterLaPage()
+    {
+        var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?c=" + Uri.EscapeDataString("ls | grep -v kata"), UriKind.Relative), CancellationToken.None);
+
+        reponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var html = await reponse.Content.ReadAsStringAsync(CancellationToken.None);
+        html.ShouldContain("bash: grep -v kata: not supported after a pipe here");
+    }
+
+    [Fact]
+    public async Task Prompt_UnTubeVersUneCommandeInconnue_EstIntrouvable()
+    {
+        var html = await CreateClient().GetStringAsync(
+            "/en/?c=" + Uri.EscapeDataString("ls | less"), CancellationToken.None);
+
+        html.ShouldContain("bash: less: command not found");
+    }
+
+    [Fact]
     public async Task Prompt_find_DevientLeCritereDeRecherche()
     {
         var reponse = await CreateClient().GetAsync(

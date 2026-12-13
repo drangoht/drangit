@@ -107,8 +107,16 @@
                 else
                 {
                 <p class="cli__line" aria-hidden="true">
-                    <span class="cli__prompt"><PromptText WorkingDirectory="@WorkingDirectory" /></span> ls -l @_filter.ToCommandLine()
+                    <span class="cli__prompt"><PromptText WorkingDirectory="@WorkingDirectory" /></span> @ListingLine
                 </p>
+
+                @if (_pipe.CountLines)
+                {
+                    @* « wc -l » : le nombre de lignes, et rien d'autre (ADR-0017). *@
+                    <pre class="cli__count">@Listed.Count.ToString(CultureInfo.InvariantCulture)</pre>
+                }
+                else
+                {
 
                 <p class="results-count" role="status">
                     @(Listed.Count == _visibleRepositories.Count
@@ -131,7 +139,7 @@
                         }
                     </ul>
 
-                    @if (Listed.Count < _visibleRepositories.Count)
+                    @if (_pipe.Head is null && Listed.Count < _visibleRepositories.Count)
                     {
                         @* La suite est à un lien, qui fonctionne sans JavaScript et reste une
                            adresse partageable — pas à un bouton qui déplierait la liste. *@
@@ -140,6 +148,7 @@
                             <a href="@AllHref">@T["Home.ShowAll"]</a>
                         </p>
                     }
+                }
                 }
                 }
 
@@ -515,6 +524,7 @@
     private int _demoCount;
     private int _archivedCount;
     private RepositoryFilter _filter = RepositoryFilter.Empty;
+    private ListingPipe _pipe = ListingPipe.None;
 
     /// <summary>Contexte de la requête en cours, fourni par le rendu serveur statique.</summary>
     [CascadingParameter]
@@ -539,6 +549,18 @@
     [SupplyParameterFromQuery(Name = "c")]
     private string? Command { get; set; }
 
+    /// <summary>« sort » : <c>name</c>, ou <c>name-r</c> pour « sort -r » (ADR-0017).</summary>
+    [SupplyParameterFromQuery(Name = "sort")]
+    private string? Sort { get; set; }
+
+    /// <summary>« head -n N » : le nombre de lignes gardées.</summary>
+    [SupplyParameterFromQuery(Name = "head")]
+    private int? Head { get; set; }
+
+    /// <summary>« wc -l » : <c>l</c> pour compter les lignes.</summary>
+    [SupplyParameterFromQuery(Name = "wc")]
+    private string? WordCount { get; set; }
+
     /// <summary>Écrit la liste en entier plutôt que son début.</summary>
     [SupplyParameterFromQuery(Name = "all")]
     private string? All { get; set; }
@@ -557,17 +579,21 @@
     /// met en avant ouvre la liste. Sous filtre, l'ordre du catalogue prime — un dépôt hors
     /// critère s'inviterait en tête des résultats.
     /// </remarks>
-    private IReadOnlyList<Repository> Listed =>
-        RepositoryListing.FirstPageOf(Ordered, ShowAll ? 0 : RepositoryListing.DefaultPageSize);
+    private IReadOnlyList<Repository> Listed => _pipe.Head is { } head
+        ? [.. Ordered.Take(head)]
+        : RepositoryListing.FirstPageOf(Ordered, ShowAll ? 0 : RepositoryListing.DefaultPageSize);
+
+    /// <summary>La commande qu'écrit l'écho de la liste, critères et tubes compris.</summary>
+    private string ListingLine => ("ls -l " + _filter.ToCommandLine()).TrimEnd() + _pipe.ToCommandLine();
 
     /// <summary>Dépôts visibles, celui que le fichier éditorial désigne en tête.</summary>
     private IReadOnlyList<Repository> Ordered =>
-        !_filter.IsActive && FeaturedRepository.Of(_visibleRepositories) is { } featured
+        !_filter.IsActive && _pipe.Order == ListingOrder.Recent && FeaturedRepository.Of(_visibleRepositories) is { } featured
             ? [featured, .. _visibleRepositories.Where(repository => repository != featured)]
-            : _visibleRepositories;
+            : _pipe.Sorted(_visibleRepositories);
 
     /// <summary>Adresse de la même liste, écrite en entier.</summary>
-    private string AllHref => QueryHelpers.AddQueryString(PathOf(_filter), "all", "true");
+    private string AllHref => QueryHelpers.AddQueryString(PathOf(_filter, _pipe), "all", "true");
 
     protected override async Task OnParametersSetAsync()
     {
@@ -626,6 +652,10 @@
                             missing.Name);
                         break;
 
+                    case RepositoryCommand.UnsupportedPipe unsupported:
+                        Fail(string.Format(CultureInfo.InvariantCulture, T["Pipe.Unsupported"].Value, unsupported.Stage));
+                        break;
+
                     case RepositoryCommand.MissingManual missing:
                         _missingManual = missing;
                         break;
@@ -646,15 +676,31 @@
             HideArchived = ArchivedHidden,
         };
 
+        _pipe = new ListingPipe
+        {
+            Order = Sort switch
+            {
+                "name" => ListingOrder.Name,
+                "name-r" => ListingOrder.NameDescending,
+                _ => ListingOrder.Recent,
+            },
+            Head = Head > 0 ? Head : null,
+            CountLines = WordCount == "l",
+        };
+
         _visibleRepositories = _filter.Apply(_allRepositories);
     }
 
     /// <summary>Retient la réponse de bash, et la recherche que la ligne aurait été.</summary>
-    private void Fail(string message, string searchTerm)
+    private void Fail(string message, string? searchTerm = null)
     {
         _failure = new ShellFailure(message);
-        _suggestion = new RepositoryFilter { SearchTerm = searchTerm };
-        _suggestionCount = _suggestion.Apply(_allRepositories).Count;
+
+        if (searchTerm is not null)
+        {
+            _suggestion = new RepositoryFilter { SearchTerm = searchTerm };
+            _suggestionCount = _suggestion.Apply(_allRepositories).Count;
+        }
     }
 
     /// <summary>Adresse relative où mène une commande, préfixe de langue compris par la base.</summary>
@@ -663,12 +709,15 @@
         RepositoryCommand.Open open => "repos/" + open.Slug.Value,
         RepositoryCommand.ChangeDirectory directory => QueryHelpers.AddQueryString(".", "cwd", directory.Slug.Value),
         RepositoryCommand.GoToPage { Page: SitePage.About } => "about",
-        RepositoryCommand.Filter filter => PathOf(filter.Value),
+        RepositoryCommand.Filter filter => PathOf(filter.Value, filter.Pipe),
         _ => ".",
     };
 
     /// <summary>Adresse d'une liste filtrée : celle-là même que produisent les liens de la barre.</summary>
-    private static string PathOf(RepositoryFilter filter)
+    private static string PathOf(RepositoryFilter filter) => PathOf(filter, ListingPipe.None);
+
+    /// <summary>Adresse d'une liste filtrée puis passée aux tubes (ADR-0017).</summary>
+    private static string PathOf(RepositoryFilter filter, ListingPipe pipe)
     {
         var query = new Dictionary<string, string?>(StringComparer.Ordinal);
 
@@ -684,6 +733,21 @@
         if (filter.HideArchived)
         {
             query["active"] = "true";
+        }
+
+        if (pipe.Order != ListingOrder.Recent)
+        {
+            query["sort"] = pipe.Order == ListingOrder.Name ? "name" : "name-r";
+        }
+
+        if (pipe.Head is { } head)
+        {
+            query["head"] = head.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (pipe.CountLines)
+        {
+            query["wc"] = "l";
         }
 
         return QueryHelpers.AddQueryString(".", query);

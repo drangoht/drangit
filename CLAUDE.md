@@ -136,6 +136,12 @@ docker compose up -d          # lit .env (voir .env.example)
   sortie au serveur et l'empile, comme un terminal. Il n'extrait que `.cli__screenful` — jamais
   `.cli__intro`, sans quoi la bannière se répéterait à chaque commande — et rend la main au
   navigateur dès que la réponse n'en contient pas, ce qui est le cas de `open`.
+- **Les tubes ne portent que sur la liste des dépôts** (ADR-0017) : le parseur traduit
+  `| grep MOT` en terme de recherche et `| sort [-r]`, `| head -n N`, `| wc -l` en
+  `ListingPipe`, porté par l'adresse (`sort=name|name-r`, `head=N`, `wc=l`). Le script n'en
+  sait rien : la ligne part au serveur comme toute commande de filtre. Les étages s'appliquent
+  dans un ordre canonique (grep, sort, head, wc) ; une forme non prise en charge répond
+  `UnsupportedPipe`, une commande inconnue après `|` est introuvable.
 - **`man <page>` et `<commande> --help` sont des sorties comme les autres**, générées par
   `ManualTopics` / `UsageTopics` dans `Home.razor` (texte dans les `.resx` : `Man.<page>`,
   `Usage.<commande>`, l'en-tête de `man` par `Terminal.ManualPageOf`). Documenter une nouvelle

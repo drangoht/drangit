@@ -193,6 +193,8 @@
   ls --demo            those with a live demo
   ls --no-archived     hide archived repositories
   find &lt;term&gt;          search names and descriptions
+  ls | grep x | head -n 3
+                       pipes: grep, sort [-r], head -n N, wc -l
 
 Move around
   open &lt;repository&gt;    open a repository page
@@ -444,6 +446,12 @@ OPTIONS
 
        --help display a short help and exit
 
+PIPES
+       The list can be piped to grep WORD (one more term), sort [-r] (by
+       name), head [-n N] (the first N lines, 10 by default) and wc -l (the
+       number of lines). The stages always apply in that order:
+       ls | grep unity | sort | head -n 3.
+
 SEE ALSO
        find(1), cd(1), open(1)</value>
   </data>
@@ -681,5 +689,8 @@ Plan:</value>
   </data>
   <data name="GitLog.Unavailable" xml:space="preserve">
     <value>fatal: unable to read the history from GitHub right now; try again later</value>
+  </data>
+  <data name="Pipe.Unsupported" xml:space="preserve">
+    <value>bash: {0}: not supported after a pipe here — try grep WORD, sort [-r], head -n N or wc -l</value>
   </data>
 </root>
