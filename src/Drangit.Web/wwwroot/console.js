@@ -302,11 +302,25 @@
     }
 
     /** Vocabulaire de la complétion, lu dans la page : rien n'est répété ici. */
-    function candidates(word) {
-        var pool = LOCAL.slice();
+    function candidates(word, before) {
+        var pool = before ? [] : LOCAL.slice();
+
+        // Les sorties se complètent mot à mot, comme bash complète une commande puis son
+        // argument : après « man », « man ls » propose « ls », pas la ligne entière. Elles
+        // passent après les noms lus à l'écran, qui gardent leur casse — « README.md » plutôt
+        // que le nom de sortie, en minuscules, de « cat readme.md ».
+        var lead = before ? before.toLowerCase().split(/\s+/) : [];
+        var outputWords = [];
 
         outputs.querySelectorAll("[data-output]").forEach(function (node) {
-            pool.push(node.getAttribute("data-output"));
+            var words = node.getAttribute("data-output").split(" ");
+            var follows = words.length > lead.length && lead.every(function (leading, index) {
+                return words[index] === leading;
+            });
+
+            if (follows) {
+                outputWords.push(words[lead.length]);
+            }
         });
 
         // Les sujets et les langages se lisent dans les sorties de « topics » et de « langs » :
@@ -323,25 +337,29 @@
         } else if (word.indexOf("--lang=") === 0) {
             facets("langs", "--lang=");
         } else if (word.charAt(0) === "-") {
-            pool = ["--topic=", "--lang=", "--demo", "--no-archived"];
+            pool = ["--topic=", "--lang=", "--demo", "--no-archived", "--help"];
         } else {
             document.querySelectorAll(".listing__name").forEach(function (cell) {
                 pool.push(cell.textContent.replace(/^\s*\S+\//, "").trim());
             });
+
+            pool = pool.concat(outputWords);
         }
 
-        // Dédupliqué : l'écran empile les sorties (ADR 0011), donc un même dépôt y figure
-        // autant de fois qu'il a été listé. Sans cela, « cd dran » proposerait deux fois
-        // les mêmes noms.
+        // Dédupliqué, sans tenir compte de la casse : l'écran empile les sorties (ADR 0011),
+        // donc un même dépôt y figure autant de fois qu'il a été listé, et un fichier y côtoie
+        // son nom de sortie. Sans cela, « cd dran » proposerait deux fois les mêmes noms.
         var prefix = word.toLowerCase();
         var seen = Object.create(null);
 
         return pool.filter(function (candidate) {
-            if (candidate.toLowerCase().indexOf(prefix) !== 0 || seen[candidate]) {
+            var key = candidate.toLowerCase();
+
+            if (key.indexOf(prefix) !== 0 || seen[key]) {
                 return false;
             }
 
-            seen[candidate] = true;
+            seen[key] = true;
             return true;
         });
     }
@@ -400,7 +418,7 @@
             return;
         }
 
-        var matches = candidates(word);
+        var matches = candidates(word, parts.slice(0, -1).join(" ").trim());
 
         if (matches.length === 0) {
             return;

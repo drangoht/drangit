@@ -9,6 +9,21 @@ public sealed class TerminalTests
     private static readonly DateTimeOffset Maintenant = new(2026, 12, 13, 10, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public void ManualPageOf_EncadreLeCorpsDeLEnTeteEtDuPiedDeMan()
+    {
+        // Comme man dans un terminal de 80 colonnes : la page et sa section aux deux bords, le
+        // titre de la section au centre ; en pied, la source à gauche et la page à droite.
+        var page = Terminal.ManualPageOf("ls", "User Commands", "NAME\n       ls - list", "drangit");
+
+        var lignes = page.Split('\n');
+
+        lignes[0].ShouldBe("LS(1)" + new string(' ', 28) + "User Commands" + new string(' ', 27) + "LS(1)");
+        lignes[0].Length.ShouldBe(Terminal.ManualWidth);
+        lignes[2].ShouldBe("NAME");
+        lignes[^1].ShouldBe("drangit" + new string(' ', Terminal.ManualWidth - 12) + "LS(1)");
+    }
+
+    [Fact]
     public void ModeOf_UnDepotOrdinaire_EstUnDossier()
     {
         var depot = new RepositoryBuilder().Build();

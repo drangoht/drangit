@@ -21,6 +21,30 @@ public static class Terminal
     /// </summary>
     private static readonly TimeSpan RecentWindow = TimeSpan.FromSeconds(31_556_952 / 2);
 
+    /// <summary>La largeur où man aligne ses en-têtes : celle d'un terminal de 80 colonnes.</summary>
+    public const int ManualWidth = 78;
+
+    /// <summary>
+    /// Une page de manuel telle que man l'affiche : l'en-tête, le corps, puis le pied.
+    /// </summary>
+    /// <param name="topic">La commande documentée, en section 1.</param>
+    /// <param name="title">Le titre de la section, au centre de l'en-tête.</param>
+    /// <param name="body">Le corps de la page, déjà mis en forme.</param>
+    /// <param name="source">D'où vient la page, à gauche du pied.</param>
+    public static string ManualPageOf(string topic, string title, string body, string source)
+    {
+        ArgumentNullException.ThrowIfNull(topic);
+        ArgumentNullException.ThrowIfNull(title);
+        ArgumentNullException.ThrowIfNull(source);
+
+        var reference = topic.ToUpperInvariant() + "(1)";
+        var gap = Math.Max(2, ManualWidth - (2 * reference.Length) - title.Length);
+        var header = reference + new string(' ', (gap + 1) / 2) + title + new string(' ', gap / 2) + reference;
+        var footer = source + new string(' ', Math.Max(2, ManualWidth - source.Length - reference.Length)) + reference;
+
+        return header + "\n\n" + body + "\n\n" + footer;
+    }
+
     /// <summary>Les droits d'un dépôt, tels que « ls -l » les écrit en tête de ligne.</summary>
     /// <remarks>
     /// Un dépôt avec démo est un lien — il pointe vers une autre adresse du même projet ; un
