@@ -90,6 +90,18 @@
                         </p>
                     }
                 }
+                else if (_missingManual is { } missing)
+                {
+                    @* La réponse de man-db quand la page n'existe pas, ou qu'on n'en demande
+                       aucune. *@
+                    <p class="cli__line" aria-hidden="true">
+                        <span class="cli__prompt">@PromptText</span> @Command
+                    </p>
+
+                    <pre class="cli__error" role="status">@(missing.Topic is { } topic
+                        ? string.Format(CultureInfo.InvariantCulture, T["Man.NoEntry"].Value, topic)
+                        : T["Man.WhatPage"].Value)</pre>
+                }
                 else if (_directory is { } directory)
                 {
                     @* Dans le dossier d'un dépôt, l'écran montre ce qu'il contient, comme
@@ -149,6 +161,22 @@
                     <div data-output="help" hidden="@Hidden("help")">
                         <pre>@T["Prompt.Help"]</pre>
                     </div>
+
+                    @* Les pages de manuel et les aides courtes : un bloc par commande, comme
+                       les autres sorties, pour répondre sans JavaScript et sans aller-retour. *@
+                    @foreach (var topic in ManualTopics)
+                    {
+                        <div data-output="@("man " + topic)" hidden="@Hidden("man " + topic)">
+                            <pre>@Terminal.ManualPageOf(topic, T["Man.Title"].Value, T["Man." + topic].Value, Host)</pre>
+                        </div>
+                    }
+
+                    @foreach (var topic in UsageTopics)
+                    {
+                        <div data-output="@(topic + " --help")" hidden="@Hidden(topic + " --help")">
+                            <pre>@T["Usage." + topic]</pre>
+                        </div>
+                    }
 
                     <div data-output="whoami" hidden="@Hidden("whoami")">
                         <pre>@T["Prompt.WhoAmI"]</pre>
@@ -380,11 +408,25 @@
             ?? outputs.FirstOrDefault(output => string.Equals(output, words[0], StringComparison.Ordinal));
     }
 
+    /// <summary>Les commandes qui ont une page de manuel.</summary>
+    private static readonly string[] ManualTopics =
+        ["ls", "find", "cd", "open", "cat", "tree", "clear", "history", "man"];
+
+    /// <summary>Les commandes qui répondent à « --help ».</summary>
+    private static readonly string[] UsageTopics = ["ls", "find", "cd", "open", "cat", "tree", "man"];
+
     /// <summary>Les sorties de la page, plus celles des fichiers quand on est dans un dossier.</summary>
-    private IEnumerable<string> AvailableOutputs =>
-        _directory is { } directory
-            ? KnownOutputs.Concat(DirectoryOutputsOf(directory))
-            : KnownOutputs;
+    private IEnumerable<string> AvailableOutputs
+    {
+        get
+        {
+            var outputs = KnownOutputs
+                .Concat(ManualTopics.Select(topic => "man " + topic))
+                .Concat(UsageTopics.Select(topic => topic + " --help"));
+
+            return _directory is { } directory ? outputs.Concat(DirectoryOutputsOf(directory)) : outputs;
+        }
+    }
 
     private static IEnumerable<string> DirectoryOutputsOf(Repository directory)
     {
@@ -443,6 +485,9 @@
 
     /// <summary>La commande introuvable qu'on vient de taper, s'il y en a une (ADR-0013).</summary>
     private RepositoryCommand.NotFound? _notFound;
+
+    /// <summary>Le « man » qu'aucune page n'a couvert, s'il y en a un.</summary>
+    private RepositoryCommand.MissingManual? _missingManual;
 
     /// <summary>La recherche que la ligne introuvable aurait été, et ce qu'elle trouve.</summary>
     private RepositoryFilter _suggestion = RepositoryFilter.Empty;
@@ -553,15 +598,22 @@
 
                 // Une commande introuvable est une réponse, pas une adresse (ADR-0013) : elle
                 // se rend sur place, comme « help ».
-                if (command is not RepositoryCommand.NotFound notFound)
+                switch (command)
                 {
-                    Navigation.NavigateTo(PathOf(command));
-                    return;
-                }
+                    case RepositoryCommand.NotFound notFound:
+                        _notFound = notFound;
+                        _suggestion = new RepositoryFilter { SearchTerm = notFound.Line };
+                        _suggestionCount = _suggestion.Apply(_allRepositories).Count;
+                        break;
 
-                _notFound = notFound;
-                _suggestion = new RepositoryFilter { SearchTerm = notFound.Line };
-                _suggestionCount = _suggestion.Apply(_allRepositories).Count;
+                    case RepositoryCommand.MissingManual missing:
+                        _missingManual = missing;
+                        break;
+
+                    default:
+                        Navigation.NavigateTo(PathOf(command));
+                        return;
+                }
             }
         }
 

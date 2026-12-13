@@ -236,6 +236,8 @@ Find out
 Comfort
   clear                clear the screen (Ctrl+L)
   history              commands typed so far
+  man &lt;command&gt;        the manual page of a command
+  &lt;command&gt; --help     a shorter help
   ↑ ↓                  recall a command
   Tab                  complete a command, a topic, a repository (twice: list them)
   !!  !42  !ls         run again the last command, number 42, the last starting with ls
@@ -424,5 +426,233 @@ Stars: {4}</value>
   </data>
   <data name="Terminal.NotFoundHintOne" xml:space="preserve">
     <value>1 repository matches:</value>
+  </data>
+  <data name="Man.Title" xml:space="preserve">
+    <value>User Commands</value>
+  </data>
+  <data name="Man.NoEntry" xml:space="preserve">
+    <value>No manual entry for {0}</value>
+  </data>
+  <data name="Man.WhatPage" xml:space="preserve">
+    <value>What manual page do you want?
+For example, try 'man man'.</value>
+  </data>
+  <data name="Man.ls" xml:space="preserve">
+    <value>NAME
+       ls - list the repositories
+
+SYNOPSIS
+       ls [OPTION]... [TERM]...
+
+DESCRIPTION
+       List the public repositories of the account. Inside the directory of
+       a repository (see cd(1)), ls with no option lists its files instead.
+
+       ll and dir are aliases of ls -l. Any word that is not an option is a
+       search term, as with find(1).
+
+OPTIONS
+       --topic=TOPIC
+              only the repositories tagged with TOPIC; topics lists them
+
+       --lang=LANG
+              only the repositories written in LANG; langs lists them
+
+       --demo only the repositories with an online demo
+
+       --no-archived, --active
+              hide the archived repositories
+
+       --help display a short help and exit
+
+SEE ALSO
+       find(1), cd(1), open(1)</value>
+  </data>
+  <data name="Man.find" xml:space="preserve">
+    <value>NAME
+       find - search the repositories
+
+SYNOPSIS
+       find PATTERN...
+
+DESCRIPTION
+       Search the names and the descriptions of the repositories for
+       PATTERN. A pattern with spaces is kept whole between double quotes:
+       find "game dev".
+
+       search is an alias of find.
+
+SEE ALSO
+       ls(1)</value>
+  </data>
+  <data name="Man.cd" xml:space="preserve">
+    <value>NAME
+       cd - change the working directory
+
+SYNOPSIS
+       cd [DIR]
+
+DESCRIPTION
+       Enter the directory of the repository DIR, where ls(1), cat(1) and
+       tree(1) read its files. A part of the name is enough when it names
+       a single repository; otherwise, cd searches for it.
+
+       cd with no DIR, or with .., ~ or /, goes back to ~/repos. From the
+       directory of a repository, cd ../OTHER enters its neighbour.
+
+       cd about goes to the about page.
+
+SEE ALSO
+       open(1), ls(1)</value>
+  </data>
+  <data name="Man.open" xml:space="preserve">
+    <value>NAME
+       open, xdg-open - open the page of a repository
+
+SYNOPSIS
+       open REPOSITORY
+       open [.]
+
+DESCRIPTION
+       Open the page of REPOSITORY. A part of the name is enough when it
+       names a single repository; otherwise, open searches for it.
+
+       From the directory of a repository, open with no argument, or with
+       ., opens the page of that repository.
+
+SEE ALSO
+       cd(1), cat(1)</value>
+  </data>
+  <data name="Man.cat" xml:space="preserve">
+    <value>NAME
+       cat - print a file
+
+SYNOPSIS
+       cat FILE
+
+DESCRIPTION
+       In the directory of a repository, print README.md, LICENSE or
+       .git/config. Anywhere, cat /etc/os-release describes the system.
+
+       Outside a repository, cat REPOSITORY opens its page, like open(1).
+
+SEE ALSO
+       tree(1), open(1)</value>
+  </data>
+  <data name="Man.tree" xml:space="preserve">
+    <value>NAME
+       tree - list the files of a repository as a tree
+
+SYNOPSIS
+       tree
+
+DESCRIPTION
+       In the directory of a repository, draw its files and directories as
+       a tree, followed by their count.
+
+SEE ALSO
+       ls(1), cat(1)</value>
+  </data>
+  <data name="Man.clear" xml:space="preserve">
+    <value>NAME
+       clear - clear the terminal screen
+
+SYNOPSIS
+       clear
+
+DESCRIPTION
+       Clear the screen; the prompt moves back to its first line. Ctrl+L
+       does the same.</value>
+  </data>
+  <data name="Man.history" xml:space="preserve">
+    <value>NAME
+       history - the commands typed so far
+
+SYNOPSIS
+       history
+
+DESCRIPTION
+       List the commands typed in this session, numbered. !! runs the last
+       one again, !N the one numbered N, !-N the Nth before last, and
+       !PREFIX the last one that starts with PREFIX. Ctrl+R searches them.
+
+       The history lives in the browser: without JavaScript, there is none.</value>
+  </data>
+  <data name="Man.man" xml:space="preserve">
+    <value>NAME
+       man - an interface to the manual pages
+
+SYNOPSIS
+       man PAGE
+
+DESCRIPTION
+       Display the manual page PAGE. The pages available are cat, cd,
+       clear, find, history, ls, man, open and tree.
+
+       COMMAND --help prints a shorter help for most commands.
+
+SEE ALSO
+       help</value>
+  </data>
+  <data name="Usage.ls" xml:space="preserve">
+    <value>Usage: ls [OPTION]... [TERM]...
+List the repositories, or the files of the repository you are in.
+
+      --topic=TOPIC   only the repositories tagged with TOPIC
+      --lang=LANG     only the repositories written in LANG
+      --demo          only the repositories with an online demo
+      --no-archived   hide the archived repositories
+      --help          display this help and exit
+
+Full documentation: man ls</value>
+  </data>
+  <data name="Usage.find" xml:space="preserve">
+    <value>Usage: find PATTERN...
+Search the names and the descriptions of the repositories for PATTERN.
+
+      --help     display this help and exit
+
+Full documentation: man find</value>
+  </data>
+  <data name="Usage.cd" xml:space="preserve">
+    <value>cd: cd [DIR]
+    Change the shell working directory.
+
+    Enter the directory of the repository DIR. With no DIR, or with ..,
+    ~ or /, go back to ~/repos. cd about goes to the about page.</value>
+  </data>
+  <data name="Usage.open" xml:space="preserve">
+    <value>Usage: open REPOSITORY
+  or:  open [.]
+Open the page of REPOSITORY, or of the repository you are in.
+
+      --help     display this help and exit
+
+Full documentation: man open</value>
+  </data>
+  <data name="Usage.cat" xml:space="preserve">
+    <value>Usage: cat FILE
+Print FILE: README.md, LICENSE or .git/config in the directory of a
+repository, /etc/os-release anywhere.
+
+      --help     display this help and exit
+
+Full documentation: man cat</value>
+  </data>
+  <data name="Usage.tree" xml:space="preserve">
+    <value>usage: tree
+List the files of the repository you are in, as a tree.
+
+      --help     display this help and exit
+
+Full documentation: man tree</value>
+  </data>
+  <data name="Usage.man" xml:space="preserve">
+    <value>Usage: man PAGE
+Display the manual page PAGE.
+
+      --help     display this help and exit
+
+Full documentation: man man</value>
   </data>
 </root>

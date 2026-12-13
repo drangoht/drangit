@@ -49,6 +49,14 @@ public abstract record RepositoryCommand
     public sealed record NotFound(string Command, string Line) : RepositoryCommand;
 
     /// <summary>
+    /// Un « man » dont la page n'existe pas, ou qui n'en demande aucune quand
+    /// <paramref name="Topic"/> est vide. Les pages qui existent sont des sorties de l'accueil,
+    /// résolues avant le parseur : ce qui arrive ici est ce qu'elles n'ont pas couvert.
+    /// </summary>
+    /// <param name="Topic">La page demandée, ou rien.</param>
+    public sealed record MissingManual(string? Topic) : RepositoryCommand;
+
+    /// <summary>
     /// Lit une ligne saisie depuis <c>~/repos</c> et en déduit ce qu'elle demande.
     /// </summary>
     /// <param name="line">Ligne telle que saisie, drapeaux compris.</param>
@@ -90,6 +98,7 @@ public abstract record RepositoryCommand
             "open" or "xdg-open" or "cat" => OpenTarget(arguments, catalogue, workingDirectory),
             "cd" => ChangeDirectoryTo(Join(arguments), catalogue, workingDirectory),
             "clear" => new GoToPage(SitePage.Home),
+            "man" => new MissingManual(arguments.Count > 0 ? Join(arguments) : null),
             _ => new NotFound(verb, Join(tokens)),
         };
     }

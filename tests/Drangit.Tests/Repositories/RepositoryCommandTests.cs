@@ -53,6 +53,16 @@ public sealed class RepositoryCommandTests
         commande.Line.ShouldBe(ligne);
     }
 
+    [Theory]
+    [InlineData("man", null)]
+    [InlineData("man emacs", "emacs")]
+    public void Parse_man_QuandLaPageNeLAPasEncoreRendu_EstSansPage(string ligne, string? attendu)
+    {
+        // Les pages connues sont des sorties de la page, résolues avant le parseur : ce qui lui
+        // parvient est une page qui n'existe pas, ou pas de page du tout.
+        Parse(ligne).ShouldBe(new RepositoryCommand.MissingManual(attendu));
+    }
+
     [Fact]
     public void Parse_clear_RevientALAccueil()
     {

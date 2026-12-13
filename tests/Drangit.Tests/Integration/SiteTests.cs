@@ -226,6 +226,40 @@ public sealed class SiteTests : IClassFixture<SiteFactoryFixture>
         html.ShouldContain(">find huffman</a>");
     }
 
+    [Theory]
+    [InlineData("man ls", "LS(1)")]
+    [InlineData("man find", "FIND(1)")]
+    [InlineData("man man", "MAN(1)")]
+    [InlineData("ls --help", "Usage: ls [OPTION]...")]
+    [InlineData("find --help", "Usage: find PATTERN...")]
+    [InlineData("cd --help", "cd: cd [DIR]")]
+    public async Task Prompt_manEtHelp_RepondentSansJavaScript(string commande, string attendu)
+    {
+        var reponse = await CreateClient().GetAsync(
+            new Uri("/en/?c=" + Uri.EscapeDataString(commande), UriKind.Relative), CancellationToken.None);
+
+        reponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var html = await reponse.Content.ReadAsStringAsync(CancellationToken.None);
+
+        html.ShouldContain(attendu);
+    }
+
+    [Theory]
+    [InlineData("/en/?c=man%20emacs", "No manual entry for emacs")]
+    [InlineData("/fr/?c=man%20emacs", "Il n&#x27;y a pas de page de manuel pour emacs.")]
+    [InlineData("/en/?c=man", "What manual page do you want?")]
+    public async Task Prompt_manSansPage_RepondCommeManDb(string adresse, string attendu)
+    {
+        var reponse = await CreateClient().GetAsync(new Uri(adresse, UriKind.Relative), CancellationToken.None);
+
+        reponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var html = await reponse.Content.ReadAsStringAsync(CancellationToken.None);
+
+        html.ShouldContain(attendu);
+    }
+
     [Fact]
     public async Task Prompt_UnMotInconnuQuiNeTrouveRien_NeSuggereRien()
     {

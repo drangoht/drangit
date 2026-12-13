@@ -132,6 +132,11 @@ docker compose up -d          # lit .env (voir .env.example)
   sortie au serveur et l'empile, comme un terminal. Il n'extrait que `.cli__screenful` — jamais
   `.cli__intro`, sans quoi la bannière se répéterait à chaque commande — et rend la main au
   navigateur dès que la réponse n'en contient pas, ce qui est le cas de `open`.
+- **`man <page>` et `<commande> --help` sont des sorties comme les autres**, générées par
+  `ManualTopics` / `UsageTopics` dans `Home.razor` (texte dans les `.resx` : `Man.<page>`,
+  `Usage.<commande>`, l'en-tête de `man` par `Terminal.ManualPageOf`). Documenter une nouvelle
+  commande, c'est ajouter son nom à ces listes et ses deux textes dans les deux `.resx`. Un
+  `man` qu'aucune page ne couvre arrive au parseur (`MissingManual`) et répond comme man-db.
 - **`cd <dépôt>` entre dans un dossier virtuel** (ADR 0012) : `?cwd=<slug>` sur l'accueil,
   renvoyé par un champ caché du formulaire. Le dossier ne montre que ce que le catalogue sait
   (`RepositoryDirectory`) — aucune requête GitHub de plus. Ses sorties (`cat readme.md`,

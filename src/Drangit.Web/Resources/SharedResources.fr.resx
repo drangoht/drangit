@@ -236,6 +236,8 @@ S'informer
 Confort
   clear                efface l'écran (Ctrl+L)
   history              les commandes déjà tapées
+  man &lt;commande&gt;       la page de manuel d'une commande
+  &lt;commande&gt; --help    une aide plus courte
   ↑ ↓                  rappelle une commande
   Tab                  complète une commande, un sujet, un dépôt (deux fois : les liste)
   !!  !42  !ls         rejoue la dernière commande, la 42e, la dernière qui commence par ls
@@ -423,5 +425,236 @@ Stars: {4}</value>
   </data>
   <data name="Terminal.NotFoundHintOne" xml:space="preserve">
     <value>1 dépôt correspond :</value>
+  </data>
+  <data name="Man.Title" xml:space="preserve">
+    <value>Commandes de l'utilisateur</value>
+  </data>
+  <data name="Man.NoEntry" xml:space="preserve">
+    <value>Il n'y a pas de page de manuel pour {0}.</value>
+  </data>
+  <data name="Man.WhatPage" xml:space="preserve">
+    <value>Quelle page de manuel voulez-vous ?
+Par exemple, essayez « man man ».</value>
+  </data>
+  <data name="Man.ls" xml:space="preserve">
+    <value>NOM
+       ls - lister les dépôts
+
+SYNOPSIS
+       ls [OPTION]... [TERME]...
+
+DESCRIPTION
+       Lister les dépôts publics du compte. Dans le dossier d'un dépôt (voir
+       cd(1)), ls sans option liste ses fichiers.
+
+       ll et dir sont des alias de ls -l. Tout mot qui n'est pas une option
+       est un terme de recherche, comme avec find(1).
+
+OPTIONS
+       --topic=SUJET
+              seulement les dépôts marqués du sujet SUJET ; topics les liste
+
+       --lang=LANGAGE
+              seulement les dépôts écrits en LANGAGE ; langs les liste
+
+       --demo seulement les dépôts qui ont une démo en ligne
+
+       --no-archived, --active
+              masquer les dépôts archivés
+
+       --help afficher une aide courte et quitter
+
+VOIR AUSSI
+       find(1), cd(1), open(1)</value>
+  </data>
+  <data name="Man.find" xml:space="preserve">
+    <value>NOM
+       find - chercher dans les dépôts
+
+SYNOPSIS
+       find MOTIF...
+
+DESCRIPTION
+       Chercher MOTIF dans les noms et les descriptions des dépôts. Un motif
+       avec des espaces reste d'un seul tenant entre guillemets droits :
+       find "game dev".
+
+       search est un alias de find.
+
+VOIR AUSSI
+       ls(1)</value>
+  </data>
+  <data name="Man.cd" xml:space="preserve">
+    <value>NOM
+       cd - changer de dossier de travail
+
+SYNOPSIS
+       cd [DOSSIER]
+
+DESCRIPTION
+       Entrer dans le dossier du dépôt DOSSIER, où ls(1), cat(1) et tree(1)
+       lisent ses fichiers. Une partie du nom suffit quand elle ne désigne
+       qu'un dépôt ; sinon, cd le cherche.
+
+       cd sans DOSSIER, ou avec .., ~ ou /, revient à ~/repos. Depuis le
+       dossier d'un dépôt, cd ../AUTRE entre dans son voisin.
+
+       cd about mène à la page À propos.
+
+VOIR AUSSI
+       open(1), ls(1)</value>
+  </data>
+  <data name="Man.open" xml:space="preserve">
+    <value>NOM
+       open, xdg-open - ouvrir la fiche d'un dépôt
+
+SYNOPSIS
+       open DÉPÔT
+       open [.]
+
+DESCRIPTION
+       Ouvrir la fiche de DÉPÔT. Une partie du nom suffit quand elle ne
+       désigne qu'un dépôt ; sinon, open le cherche.
+
+       Depuis le dossier d'un dépôt, open sans argument, ou avec ., ouvre la
+       fiche de ce dépôt.
+
+VOIR AUSSI
+       cd(1), cat(1)</value>
+  </data>
+  <data name="Man.cat" xml:space="preserve">
+    <value>NOM
+       cat - afficher un fichier
+
+SYNOPSIS
+       cat FICHIER
+
+DESCRIPTION
+       Dans le dossier d'un dépôt, afficher README.md, LICENSE ou
+       .git/config. Partout, cat /etc/os-release décrit le système.
+
+       Hors d'un dépôt, cat DÉPÔT ouvre sa fiche, comme open(1).
+
+VOIR AUSSI
+       tree(1), open(1)</value>
+  </data>
+  <data name="Man.tree" xml:space="preserve">
+    <value>NOM
+       tree - lister les fichiers d'un dépôt en arbre
+
+SYNOPSIS
+       tree
+
+DESCRIPTION
+       Dans le dossier d'un dépôt, dessiner ses fichiers et ses dossiers en
+       arbre, suivis de leur nombre.
+
+VOIR AUSSI
+       ls(1), cat(1)</value>
+  </data>
+  <data name="Man.clear" xml:space="preserve">
+    <value>NOM
+       clear - effacer l'écran du terminal
+
+SYNOPSIS
+       clear
+
+DESCRIPTION
+       Effacer l'écran ; l'invite revient à sa première ligne. Ctrl+L fait
+       de même.</value>
+  </data>
+  <data name="Man.history" xml:space="preserve">
+    <value>NOM
+       history - les commandes déjà tapées
+
+SYNOPSIS
+       history
+
+DESCRIPTION
+       Lister, numérotées, les commandes tapées pendant la session. !!
+       relance la dernière, !N celle de numéro N, !-N la Nième avant la
+       dernière, et !PRÉFIXE la dernière qui commence par PRÉFIXE. Ctrl+R
+       les cherche.
+
+       L'historique vit dans le navigateur : sans JavaScript, il n'y en a
+       pas.</value>
+  </data>
+  <data name="Man.man" xml:space="preserve">
+    <value>NOM
+       man - interface des pages de manuel
+
+SYNOPSIS
+       man PAGE
+
+DESCRIPTION
+       Afficher la page de manuel PAGE. Les pages disponibles sont cat, cd,
+       clear, find, history, ls, man, open et tree.
+
+       COMMANDE --help affiche une aide plus courte pour la plupart des
+       commandes.
+
+VOIR AUSSI
+       help</value>
+  </data>
+  <data name="Usage.ls" xml:space="preserve">
+    <value>Utilisation : ls [OPTION]... [TERME]...
+Lister les dépôts, ou les fichiers du dépôt où l'on se trouve.
+
+      --topic=SUJET     seulement les dépôts marqués du sujet SUJET
+      --lang=LANGAGE    seulement les dépôts écrits en LANGAGE
+      --demo            seulement les dépôts qui ont une démo en ligne
+      --no-archived     masquer les dépôts archivés
+      --help            afficher l'aide et quitter
+
+Documentation complète : man ls</value>
+  </data>
+  <data name="Usage.find" xml:space="preserve">
+    <value>Utilisation : find MOTIF...
+Chercher MOTIF dans les noms et les descriptions des dépôts.
+
+      --help     afficher l'aide et quitter
+
+Documentation complète : man find</value>
+  </data>
+  <data name="Usage.cd" xml:space="preserve">
+    <value>cd: cd [DOSSIER]
+    Change le répertoire de travail du shell.
+
+    Entre dans le dossier du dépôt DOSSIER. Sans DOSSIER, ou avec .., ~
+    ou /, revient à ~/repos. cd about mène à la page À propos.</value>
+  </data>
+  <data name="Usage.open" xml:space="preserve">
+    <value>Utilisation : open DÉPÔT
+  ou :  open [.]
+Ouvrir la fiche de DÉPÔT, ou celle du dépôt où l'on se trouve.
+
+      --help     afficher l'aide et quitter
+
+Documentation complète : man open</value>
+  </data>
+  <data name="Usage.cat" xml:space="preserve">
+    <value>Utilisation : cat FICHIER
+Afficher FICHIER : README.md, LICENSE ou .git/config dans le dossier d'un
+dépôt, /etc/os-release partout.
+
+      --help     afficher l'aide et quitter
+
+Documentation complète : man cat</value>
+  </data>
+  <data name="Usage.tree" xml:space="preserve">
+    <value>utilisation : tree
+Lister en arbre les fichiers du dépôt où l'on se trouve.
+
+      --help     afficher l'aide et quitter
+
+Documentation complète : man tree</value>
+  </data>
+  <data name="Usage.man" xml:space="preserve">
+    <value>Utilisation : man PAGE
+Afficher la page de manuel PAGE.
+
+      --help     afficher l'aide et quitter
+
+Documentation complète : man man</value>
   </data>
 </root>
