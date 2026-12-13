@@ -39,14 +39,25 @@ public sealed class RepositoryCommandTests
         commande.Value.HideArchived.ShouldBeTrue();
     }
 
-    [Fact]
-    public void Parse_UnMotQuiNEstPasUneCommande_ChercheDansLeCatalogue()
+    [Theory]
+    [InlineData("tetris", "tetris")]
+    [InlineData("emacs README.md", "emacs")]
+    [InlineData("--demo", "--demo")]
+    public void Parse_UnMotQuiNEstPasUneCommande_EstIntrouvable(string ligne, string attendu)
     {
-        // Le prompt double la barre de recherche : ce qui n'est pas une commande est ce
-        // qu'on cherche.
-        var commande = Parse("tetris").ShouldBeOfType<RepositoryCommand.Filter>();
+        // ADR-0013 : comme bash, c'est le premier mot qui est introuvable, et la ligne entière
+        // reste disponible pour suggérer la recherche qu'elle aurait été.
+        var commande = Parse(ligne).ShouldBeOfType<RepositoryCommand.NotFound>();
 
-        commande.Value.SearchTerm.ShouldBe("tetris");
+        commande.Command.ShouldBe(attendu);
+        commande.Line.ShouldBe(ligne);
+    }
+
+    [Fact]
+    public void Parse_clear_RevientALAccueil()
+    {
+        // Le script l'efface sur place ; sans lui, « clear » ne doit pas être introuvable.
+        Parse("clear").ShouldBe(new RepositoryCommand.GoToPage(SitePage.Home));
     }
 
     [Fact]
@@ -60,7 +71,7 @@ public sealed class RepositoryCommandTests
     [Fact]
     public void Parse_UnTermeEntreGuillemets_LeReconstitueEnUnSeulCritere()
     {
-        var commande = Parse("\"game dev\"").ShouldBeOfType<RepositoryCommand.Filter>();
+        var commande = Parse("ls \"game dev\"").ShouldBeOfType<RepositoryCommand.Filter>();
 
         commande.Value.SearchTerm.ShouldBe("game dev");
     }
@@ -196,7 +207,7 @@ public sealed class RepositoryCommandTests
             HideArchived = true,
         };
 
-        var relu = RepositoryCommand.Parse(filtre.ToCommandLine(), Catalogue)
+        var relu = RepositoryCommand.Parse("ls " + filtre.ToCommandLine(), Catalogue)
             .ShouldBeOfType<RepositoryCommand.Filter>();
 
         relu.Value.ShouldBe(filtre);

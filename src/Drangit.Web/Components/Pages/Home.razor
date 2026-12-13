@@ -69,7 +69,28 @@
                 @* La sortie de la commande en cours : c'est ce bloc, et lui seul, que le
                    prompt rapporte et empile quand on lui demande autre chose. *@
                 <div class="cli__screenful">
-                @if (_directory is { } directory)
+                @if (_notFound is { } notFound)
+                {
+                    @* La réponse de bash à un mot qu'il ne connaît pas, et, comme le paquet
+                       command-not-found de Debian, la piste à suivre quand il y en a une : la
+                       recherche que la ligne aurait été (ADR-0013). *@
+                    <p class="cli__line" aria-hidden="true">
+                        <span class="cli__prompt">@PromptText</span> @notFound.Line
+                    </p>
+
+                    <pre class="cli__error" role="status">@string.Format(CultureInfo.InvariantCulture, T["Terminal.CommandNotFound"].Value, notFound.Command)</pre>
+
+                    @if (_suggestionCount > 0)
+                    {
+                        <p class="cli__note">
+                            # @(_suggestionCount == 1
+                                ? T["Terminal.NotFoundHintOne"].Value
+                                : string.Format(CultureInfo.CurrentCulture, T["Terminal.NotFoundHint"].Value, _suggestionCount))
+                            <a href="@PathOf(_suggestion)">find @notFound.Line</a>
+                        </p>
+                    }
+                }
+                else if (_directory is { } directory)
                 {
                     @* Dans le dossier d'un dépôt, l'écran montre ce qu'il contient, comme
                        l'accueil montre la liste des dépôts (ADR-0012). *@
@@ -420,6 +441,14 @@
     /// <summary>Sortie demandée au prompt, quand la commande en désigne une.</summary>
     private string? _output;
 
+    /// <summary>La commande introuvable qu'on vient de taper, s'il y en a une (ADR-0013).</summary>
+    private RepositoryCommand.NotFound? _notFound;
+
+    /// <summary>La recherche que la ligne introuvable aurait été, et ce qu'elle trouve.</summary>
+    private RepositoryFilter _suggestion = RepositoryFilter.Empty;
+
+    private int _suggestionCount;
+
     /// <summary>Masque un bloc de sortie tant que ce n'est pas lui qu'on demande.</summary>
     private bool Hidden(string output) => !string.Equals(_output, output, StringComparison.Ordinal);
 
@@ -520,8 +549,19 @@
 
             if (_output is null)
             {
-                Navigation.NavigateTo(PathOf(RepositoryCommand.Parse(Command, _allRepositories, _directory?.Slug)));
-                return;
+                var command = RepositoryCommand.Parse(Command, _allRepositories, _directory?.Slug);
+
+                // Une commande introuvable est une réponse, pas une adresse (ADR-0013) : elle
+                // se rend sur place, comme « help ».
+                if (command is not RepositoryCommand.NotFound notFound)
+                {
+                    Navigation.NavigateTo(PathOf(command));
+                    return;
+                }
+
+                _notFound = notFound;
+                _suggestion = new RepositoryFilter { SearchTerm = notFound.Line };
+                _suggestionCount = _suggestion.Apply(_allRepositories).Count;
             }
         }
 

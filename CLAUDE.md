@@ -117,7 +117,8 @@ docker compose up -d          # lit .env (voir .env.example)
   (`KnownOutputs` dans `Home.razor`), en plus du script qui les affiche sans recharger. Une
   sortie ajoutée au balisage sans être ajoutée à cette liste ne répondra qu'avec JavaScript.
 - **Le prompt a deux moitiés, et une seule connaît le vocabulaire.** `RepositoryCommand.Parse`
-  (serveur, testé) traduit une ligne en filtre, en fiche ou en page ; `wwwroot/console.js`
+  (serveur, testé) traduit une ligne en filtre, en fiche, en page ou en dossier — et un premier
+  mot inconnu en `command not found`, rendu sur place avec la recherche suggérée (ADR 0013) ; `wwwroot/console.js`
   n'intercepte **que** les commandes dont la page contient déjà la sortie, et laisse partir
   tout le reste. **Ajouter une commande d'information, c'est ajouter un `<div data-output="…">`
   dans `Home.razor`** — le script n'a pas à le savoir, et le texte reste dans les `.resx`.

@@ -547,6 +547,12 @@ h1.cli__note {
     display: none;
 }
 
+/* La marge sépare le journal de l'accueil ; une fois l'accueil effacé par « clear », elle
+   laisserait un vide au-dessus de la première ligne de l'écran. */
+.cli__initial[hidden] + .cli__log {
+    margin-top: 0;
+}
+
 .cli__log pre {
     margin: 0;
     overflow-x: auto;
@@ -932,6 +938,13 @@ h1.cli__note {
 .listing__link--file .listing__name {
     color: var(--text);
     font-weight: 400;
+}
+
+/* La réponse de bash à un mot inconnu : une sortie comme une autre, bash ne colore pas ses
+   erreurs. */
+.cli__error {
+    margin: 0;
+    white-space: pre-wrap;
 }
 
 /* La première ligne de « ls -la ». */

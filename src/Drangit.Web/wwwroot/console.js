@@ -492,7 +492,7 @@
         window.fetch(url, { headers: { "Accept": "text/html" } })
             .then(function (response) {
                 return response.text().then(function (html) {
-                    return { html: html, url: response.url };
+                    return { html: html, url: response.url, redirected: response.redirected };
                 });
             })
             .then(function (result) {
@@ -530,8 +530,13 @@
                 append(screenful);
 
                 // L'adresse suit ce qui est affiché : la page reste rechargeable et
-                // partageable, et le bouton « précédent » retrouve l'état d'avant.
-                window.history.pushState({}, "", result.url);
+                // partageable, et le bouton « précédent » retrouve l'état d'avant. Seulement
+                // quand le serveur a donné une adresse : une réponse rendue sur place
+                // (« command not found », ADR-0013) n'en a pas, et « ?c=… » ne doit pas
+                // rester dans la barre.
+                if (result.redirected) {
+                    window.history.pushState({}, "", result.url);
+                }
             })
             .catch(function () {
                 window.location.href = url;
